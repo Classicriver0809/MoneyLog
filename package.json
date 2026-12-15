@@ -1,0 +1,14 @@
+{
+  "name": "moneylog",
+  "version": "0.1.0",
+  "private": true,
+  "description": "移动端生意账本，本机交互试用版",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test",
+    "build": "node scripts/bundle.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

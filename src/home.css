@@ -1,0 +1,426 @@
+body {
+  background: #eeeff1;
+  --paper: #f7f7f8;
+  --orange: #f2a467;
+  --green: #319b97;
+  --mute: #888b90;
+  color: #222327;
+}
+#header {
+  background: white;
+  padding: 0 10px;
+}
+.bar {
+  height: 52px;
+  gap: 4px;
+}
+.bar > button.icon {
+  width: 30px;
+}
+.bar h2,
+h1 {
+  font-size: 17px;
+  font-weight: 520;
+}
+#app {
+  background: #f8f8f9;
+}
+#app main {
+  padding: 10px 11px 18px;
+}
+#app main:has(.trpage) {
+  padding: 0;
+}
+.bar .demo {
+  font-size: 10px;
+  background: #faf1e6;
+  color: #9e6b37;
+  margin-left: 5px;
+}
+.avatars {
+  padding: 4px 3px;
+}
+.avatars svg {
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid white;
+}
+.box {
+  border-radius: 11px;
+  margin-top: 11px;
+}
+.links {
+  padding: 10px 3px 18px;
+  justify-content: space-between;
+  gap: 2px;
+}
+.links button {
+  flex: none;
+  font-size: 12px;
+  min-width: 55px;
+  gap: 6px;
+}
+.links .icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 16px;
+  background: linear-gradient(150deg, #fff, var(--lite));
+  box-shadow:
+    0 2px 7px #24232305,
+    inset 0 0 11px var(--lite);
+}
+.links svg {
+  stroke: var(--ink);
+  fill: var(--lite);
+  filter: drop-shadow(1px 3px 2px var(--lite));
+  stroke-width: 2.25;
+}
+main:has(.front) {
+  background: linear-gradient(#fff 0 184px, #f6f6f7 310px);
+  padding-top: 1px !important;
+}
+.front .cover {
+  background:
+    linear-gradient(88deg, #0a354beb, rgba(19, 40, 48, 0.46) 40%, #5c231020 80%),
+    url('shop.svg') center center/cover;
+  border-radius: 10px;
+  color: white;
+  padding: 13px 16px 14px;
+  min-height: 137px;
+  position: relative;
+}
+.cover .flex {
+  gap: 7px;
+}
+.cover .cover-title {
+  font-size: 15px;
+  letter-spacing: 0.15px;
+}
+.cover small {
+  color: #fffc;
+}
+.cover .total {
+  font:
+    500 34px/1.14 'Helvetica Neue',
+    Arial,
+    sans-serif;
+  letter-spacing: -0.4px;
+}
+.cover .today {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  margin: 3px 0;
+}
+.cover .balances {
+  gap: 22px;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.cover .eye {
+  width: 29px;
+  height: 28px;
+  border-radius: 20px;
+  background: #ffffff12;
+}
+.periods,
+.trend,
+.ranks {
+  padding: 3px 15px;
+  margin-top: 13px;
+  border-radius: 10px;
+  background: white;
+}
+.period {
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  min-height: 65px;
+}
+.period .grow {
+  font-size: 16px;
+}
+.period .grow small {
+  display: block;
+  font-size: 11px;
+  margin-top: 2px;
+}
+.period .end {
+  line-height: 1.45;
+  font-size: 14px;
+}
+.period small {
+  font-size: 11px;
+  color: #929499;
+}
+.period .end small {
+  padding-right: 6px;
+}
+.period .end b {
+  font-weight: 500;
+}
+.period .end > div:first-child {
+  color: #c86a52;
+}
+.period .end > div:last-child {
+  color: #258784;
+}
+.period .icon {
+  width: 27px;
+  height: 27px;
+  border-radius: 10px;
+}
+.trend,
+.ranks {
+  padding: 13px 15px 14px;
+}
+.front h2 {
+  font-size: 16px;
+  font-weight: 550;
+}
+.trendhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+.trendhead small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+.trendhead i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-left: 4px;
+}
+.trend .plot {
+  position: relative;
+  width: 100%;
+  height: 219px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.plot svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.tooltip {
+  color: white;
+  font-size: 10px;
+  position: absolute;
+  top: 2px;
+  background: #3b3b3bcc;
+  border-radius: 6px;
+  text-align: left;
+  padding: 5px 9px;
+  line-height: 1.55;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.tooltip i {
+  display: inline-block;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+}
+.plot text {
+  font-size: 10px;
+  fill: #929599;
+}
+.rankline {
+  gap: 8px;
+  padding: 8px 0;
+}
+.rankline small {
+  font-size: 11px;
+}
+.rankline .progress {
+  height: 3px;
+  flex: 1;
+}
+.rankline b {
+  font-weight: 500;
+}
+.rankline .icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+#nav:empty {
+  display: none;
+}
+nav {
+  padding: 7px 0 calc(8px + env(safe-area-inset-bottom));
+  border-color: #f6f6f6;
+  box-shadow: 0 -2px 12px #00000004;
+}
+nav button {
+  font-size: 11px;
+  font-weight: 400;
+  gap: 3px;
+  color: #5a5b5e;
+}
+nav .add span {
+  width: 49px;
+  height: 49px;
+  top: -25px;
+  background: linear-gradient(130deg, #ffe3d2, #ffb38b);
+  border-radius: 21px;
+  color: #85431d;
+  box-shadow: 0 4px 12px #ef9d6730;
+}
+nav button svg {
+  stroke: #28292c;
+  stroke-width: 1.6;
+}
+nav .add span svg {
+  stroke: #803915;
+}
+.demo-label {
+  font-size: 12px;
+  color: #888;
+  padding: 15px 0;
+  line-height: 1.7;
+}
+.desk-list {
+  padding: 12px 16px 8px;
+  background: white;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+.desk-list .title {
+  margin: 5px 0;
+}
+.desk-list small {
+  display: block;
+}
+.desk-list h2 {
+  font-size: 16px;
+}
+.desk-list .row {
+  min-height: 62px;
+}
+.desk-list .row span {
+  text-align: left;
+}
+.desk-list b {
+  font-weight: 500;
+}
+.desk-list .act {
+  background: #fff6ed;
+  color: #bc7634;
+  font-size: 14px;
+  border-radius: 23px;
+  margin: 10px auto;
+}
+.desk-list .active {
+  color: #bb6f2f;
+  font-size: 12px;
+}
+.guide {
+  padding: 3px 16px 16px;
+  background: #fff;
+  border-radius: 12px;
+}
+.guide h3 {
+  padding: 16px 0 6px;
+}
+.guide p {
+  color: #686970;
+  line-height: 1.85;
+}
+.guide .row {
+  justify-content: space-between;
+}
+.calDays {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.calDays .day {
+  min-width: 0;
+  min-height: 61px;
+  gap: 1px;
+  align-content: start;
+}
+.calDays .day b {
+  background: #f8f8f8;
+  color: #555;
+  font-weight: 420;
+  border-radius: 13px;
+  font-size: 13px;
+}
+.calDays .day.neg b {
+  background: #a0dfde;
+  color: #256e73;
+}
+.calDays .day.pos b {
+  background: #ffc9c2;
+  color: #8b483e;
+}
+.calDays .day.focus b {
+  outline: 1.4px solid #333;
+  outline-offset: 1px;
+}
+.calDays .day span {
+  font-size: 10px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+#app main:has(.calTop) {
+  background: white;
+  padding: 5px 0 68px;
+}
+.calTop {
+  padding: 0 10px 10px;
+}
+.calRows {
+  border-top: 9px solid #f6f6f6;
+  background: white;
+}
+.calRows h3 {
+  font-weight: 450;
+  color: #65686a;
+  padding: 11px 16px 0;
+  font-size: 13px;
+}
+@media (max-width: 355px) {
+  .links button {
+    min-width: 45px;
+  }
+  .cover .balances {
+    gap: 13px;
+  }
+  .period {
+    gap: 6px;
+  }
+  .periods,
+  .trend,
+  .ranks {
+    padding-inline: 10px;
+  }
+  .period .end {
+    font-size: 13px;
+  }
+  .sheet .act {
+    padding-inline: 7px;
+  }
+  .calDays .day span {
+    font-size: 9px;
+  }
+}
+@media (min-width: 550px) {
+  #app {
+    width: 421px;
+    border-radius: 22px;
+    max-height: min(932px, 96dvh);
+  }
+}

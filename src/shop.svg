@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 190">
+<defs>
+ <linearGradient id="sky" x1="0" x2="0.95" y1=".7" y2=".2"><stop stop-color="#12475b"/><stop offset=".5" stop-color="#52888e"/><stop offset="1" stop-color="#fac29a"/></linearGradient>
+ <linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#285067"/><stop offset="1" stop-color="#558380"/></linearGradient>
+ <pattern id="stripes" width="42" height="64" patternUnits="userSpaceOnUse"><path fill="#ffb388" d="M0 0h21v64H0z"/><path fill="#fff1ce" d="M21 0h21v64H21z"/></pattern>
+</defs>
+<path fill="url(#sky)" d="M0 0h520v190H0z"/>
+<circle cx="447" cy="59" r="46" fill="#ffe9be" opacity=".85"/>
+<g fill="#fce9c4" opacity=".55"><path d="M222 43q9-11 20-10 14-29 31-5 21-4 27 15zM462 82q17-22 28-9 15-19 30-13v22z"/></g>
+<g opacity=".36" fill="#36606e"><path d="M188 184V91h28V68h40v43h38v73zM443 185v-74h25V99h22v23h30v63z"/></g>
+<path fill="#305365" d="M125 162h395v28H125z"/>
+<path fill="#244653" d="M200 180l157-24 135 22-158 8z"/>
+<path fill="#c68161" d="M287 55l51-23 135 24v110l-62 15-124-19z"/>
+<path fill="#f6d7a7" d="M287 55h145v116H287z"/>
+<path fill="#94574a" d="M277 47h164v11H277zM287 162h146v10H287z"/>
+<path fill="url(#glass)" d="M298 93h74v53h-74zM385 92h35v74h-35z"/>
+<path fill="#9cc8c1" opacity=".4" d="M299 97h23l-23 26zM327 97h17l-45 43v-15zM388 99h24l-24 28z"/>
+<path stroke="#f6d7a7" stroke-width="4" d="M335 95v49m67-47v68"/>
+<path stroke="#855547" stroke-width="6" d="M292 149h86"/>
+<g fill="#fbcd92"><path d="M305 143v-13h13v13zm19 0v-9h7v9zm25 0v-15h10v15z"/><circle cx="392" cy="132" r="2.5"/></g>
+<path fill="#633545" opacity=".25" d="M288 82h145v24H288z"/>
+<path fill="url(#stripes)" d="M276 56h167l12 29H264z"/>
+<g fill="#ff9067"><path d="M264 84h21v5a10.5 10.5 0 01-21 0zM306 84h21v5a10.5 10.5 0 01-21 0zM348 84h21v5a10.5 10.5 0 01-21 0zM390 84h21v5a10.5 10.5 0 01-21 0zM432 84h23v5a11.5 10.5 0 01-23 0z"/></g>
+<g fill="#ffe4ba"><path d="M285 84h21v5a10.5 10.5 0 01-21 0zM327 84h21v5a10.5 10.5 0 01-21 0zM369 84h21v5a10.5 10.5 0 01-21 0zM411 84h21v5a10.5 10.5 0 01-21 0z"/></g>
+<path d="M362 176h60" stroke="#dd9f77" stroke-width="5"/>
+<path fill="#bc7959" d="M251 154h26l-4 20h-18zM444 152h26l-3 20h-20z"/>
+<path fill="#164957" d="M259 155q-39-12-22-26 11-4 22 26-21-57 4-57 18 3 2 55 10-48 21-24 0 14-18 26zM454 155q-22-42-5-36 10 5 9 28 0-50 19-40 17 10-14 43 28-29 30-14 3 9-28 19z"/>
+<path fill="#62aba0" d="M257 154q-23-32-16-36 13-5 21 36zm195 0q-26-17-15-25 9 0 19 25zm7 0q11-36 22-29 9 6-18 29z"/>
+<path fill="#fab282" d="M310 178h34l7-29h-34z"/><path fill="#244451" d="M314 175h27l6-23h-27z"/><path stroke="#fff1ce" stroke-width="2" d="M324 160h16m-15 6h11"/>
+<g fill="none" stroke="#ffedcd" opacity=".8" stroke-linecap="round" stroke-width="2"><path d="M214 26q5-4 10 3 4-8 11-6M188 47q4-4 8 2 3-6 8-5"/></g>
+</svg>

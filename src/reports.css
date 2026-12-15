@@ -1,0 +1,320 @@
+.rp {
+  --ink: #292a30;
+  --dim: #8c8e96;
+  --rule: #f2f2f4;
+  --accent: #cf7638;
+  color: var(--ink);
+  padding-bottom: 10px;
+  font-size: 14px;
+}
+.rp small,
+.rp-note {
+  font-size: 12px;
+  color: var(--dim);
+  font-weight: 400;
+}
+.rp .tabs {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  background: #fff;
+  border-radius: 0;
+  margin: 0 0 10px;
+  padding: 0 15px;
+}
+.rp .tabs button {
+  color: #888b93;
+  font-weight: 400;
+  border: 0;
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 44px;
+  padding: 0 6px;
+}
+.rp .tabs button.sel {
+  color: var(--ink);
+  box-shadow: none;
+  font-weight: 500;
+}
+.rp .tabs .sel:after {
+  content: '';
+  position: absolute;
+  background: #f4b078;
+  width: 21px;
+  height: 3px;
+  border-radius: 3px;
+  bottom: 4px;
+  left: calc(50% - 10px);
+}
+.rp-card {
+  padding: 16px 15px;
+  background: #fff;
+  border-radius: 11px;
+  margin: 0 0 12px;
+}
+.rp-month,
+.rp-month button,
+.rp-set,
+.rp-link,
+.rp-submit,
+.rp-filter,
+.rp-rank,
+.rp-line,
+.rp-choice,
+.rp-foot,
+.rp-switch,
+.rp-symbol {
+  display: flex;
+  align-items: center;
+}
+.rp-month {
+  justify-content: center;
+  gap: 3px;
+  margin: -4px 0 8px;
+}
+.rp-month button {
+  gap: 5px;
+  padding: 10px;
+}
+.rp-number {
+  font:
+    500 clamp(23px, 7.2vw, 32px) / 1.4 'Helvetica Neue',
+    Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+}
+.rp-color0 {
+  color: #1bb49d;
+}
+.rp-color1 {
+  color: #e7836f;
+}
+.rp-switch {
+  gap: 14px;
+  align-self: flex-end;
+  font-size: 13px;
+  flex: none;
+  margin: 0 0 2px 8px;
+}
+.rp-switch button {
+  position: relative;
+  padding: 7px 0;
+  color: #7e818c;
+}
+.rp-switch button.on {
+  color: var(--accent);
+}
+.rp-switch button.on:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(50% - 5px);
+  border-top: 4px solid #f5b570;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+}
+.rp-rank,
+.rp-filter,
+.rp-choice,
+.rp-child {
+  width: 100%;
+  min-height: 52px;
+  gap: 9px;
+  text-align: left;
+}
+.rp-rank .grow,
+.rp-filter .grow {
+  flex: 1;
+  min-width: 0;
+}
+.rp-rank > svg,
+.rp-filter > svg:last-child,
+.rp-child > svg {
+  color: #c7c7ca;
+}
+.rp-rank i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+.rp-symbol {
+  border-radius: 8px;
+  width: 29px;
+  height: 29px;
+  background: color-mix(in srgb, var(--rk) 24%, white);
+  justify-content: center;
+  color: #55525b;
+  flex: none;
+}
+.rp-line {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rp-line b {
+  margin-left: auto;
+  font-weight: 500;
+  padding-left: 4px;
+}
+.rp-line span {
+  overflow-wrap: anywhere;
+}
+.rp-bar,
+.rp-meter {
+  height: 4px;
+  border-radius: 8px;
+  background: #f3f4f6;
+  margin: 4px 0 0;
+  overflow: hidden;
+}
+.rp-bar span,
+.rp-meter div {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+}
+.rp-meter {
+  height: 6px;
+  margin: 12px 0;
+}
+.rp-pie {
+  cursor: pointer;
+  margin: 9px auto 23px;
+  width: min(174px, 60vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.rp-foot {
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 2px;
+}
+.rp-link {
+  gap: 3px;
+  color: var(--accent);
+  font-size: 13px;
+  flex: none;
+  min-height: 34px;
+}
+.rp-note {
+  line-height: 1.8;
+  margin: 10px 3px 16px;
+}
+.rp-budget {
+  background: linear-gradient(134deg, #dfeaff, #f5edf9 82%) top/100% 183px no-repeat;
+  border-radius: 12px 12px 0 0;
+  padding: 11px 6px;
+}
+.rp-budget .tabs {
+  margin: 0 auto 8px;
+  border-radius: 24px;
+  padding: 2px;
+  background: #ffffff55;
+  width: max-content;
+  gap: 0;
+}
+.rp-budget .tabs button {
+  color: #363642;
+  min-height: 32px;
+  padding: 0 16px;
+  border-radius: 20px;
+}
+.rp-budget .tabs button.sel {
+  background: #fff;
+}
+.rp-budget .tabs button.sel:after {
+  display: none;
+}
+.rp-set,
+.rp-submit {
+  background: linear-gradient(110deg, #f6c18e, #efaa67);
+  color: #46260b;
+  border-radius: 26px;
+  gap: 4px;
+  justify-content: center;
+  min-height: 43px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.rp-set {
+  padding: 0 13px;
+  min-height: 32px;
+  font-size: 12px;
+  flex: none;
+}
+.rp-submit {
+  width: 94%;
+  margin: 12px auto 0;
+}
+.rp-export .rp-card {
+  padding: 2px 15px;
+}
+.rp-export .tabs {
+  margin-bottom: 4px;
+}
+.rp-filter {
+  padding: 10px 0;
+  min-height: 56px;
+  flex-wrap: nowrap;
+}
+.rp-filter + .rp-filter,
+.rp-choice + .rp-choice,
+.rp-child + .rp-child {
+  border-top: 1px solid var(--rule);
+}
+.rp-filter > span {
+  white-space: nowrap;
+}
+.rp-filter > div > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rp-filter small {
+  display: block;
+  font-size: 11px;
+}
+.rp-choice {
+  justify-content: space-between;
+}
+.rp-choice svg {
+  color: #e69848;
+}
+.rp-choices {
+  max-height: 60dvh;
+  overflow: auto;
+}
+.rp label {
+  display: block;
+  margin-top: 15px;
+  color: #777;
+}
+.rp input {
+  margin: 5px 0 12px;
+  width: 100%;
+  min-height: 40px;
+  font-size: 16px;
+}
+@media (max-width: 355px) {
+  .rp-card {
+    padding: 10px;
+  }
+  .rp-filter {
+    gap: 6px;
+  }
+  .rp-filter small {
+    font-size: 10px;
+  }
+  .rp-number {
+    font-size: 22px;
+  }
+  .rp-switch {
+    gap: 8px;
+  }
+  .rp-choices .rp-choice {
+    min-height: 44px;
+  }
+}

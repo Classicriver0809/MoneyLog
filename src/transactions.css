@@ -1,0 +1,616 @@
+#header:has(.trhead),
+#main:has(.trpage) {
+  padding: 0;
+  background: white;
+}
+#header:has(.trhead) {
+  display: block;
+  z-index: 1;
+}
+.trhead,
+.trhead > div,
+.trtop,
+.trpart,
+.trdetail,
+.trselect,
+.trchoice,
+.tramount,
+.trdate,
+.trfields,
+.trsummary,
+.trsub,
+.trline,
+.trtotal,
+.trselectrow,
+.trdatebar {
+  display: flex;
+  align-items: center;
+}
+.trhead,
+.trtop {
+  min-height: 50px;
+  padding: 0 8px;
+  gap: 4px;
+  font-size: 16px;
+}
+.trhead .icon,
+.trtop .icon {
+  border-radius: 0;
+  width: 34px;
+  height: 40px;
+}
+.trhead .icon:first-child,
+.trtop .icon:first-child {
+  width: 24px;
+}
+.trhead .icon svg,
+.trtop svg {
+  stroke-width: 1.5;
+}
+.trhead .grow {
+  font-size: 17px;
+}
+.trhead .grow input {
+  flex: 1;
+  background: #f6f6f7;
+  padding: 9px;
+  font-size: 15px;
+  width: 100%;
+}
+.trsummary {
+  justify-content: space-between;
+  min-height: 58px;
+  padding: 4px 16px 10px;
+  box-shadow: 0 5px 12px #2321200b;
+  border-bottom: 1px solid #f6f6f6;
+}
+.trsummary small,
+.trstamp,
+.trsub {
+  font-size: 11px;
+  color: #999;
+}
+.trsummary .trdate {
+  gap: 5px;
+  text-align: left;
+}
+.trsummary .end {
+  font-size: 16px;
+}
+.trsummary .end div:last-child {
+  font-size: 12px;
+}
+.trout {
+  color: #297f7e;
+}
+.trin {
+  color: #cd6957;
+}
+.trmove {
+  color: #5479aa;
+}
+.trday {
+  padding: 13px 16px 4px;
+  font-size: 12px;
+  color: #8a8a8a;
+  border-top: 1px solid #f3f3f3;
+}
+.trswipe {
+  overflow: hidden;
+  position: relative;
+  background: white;
+}
+.trtools {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  background: #fff;
+  width: 69%;
+}
+.trtools button {
+  flex: 1;
+  color: white;
+  font-size: 14px;
+  background: #efb138;
+}
+.trtools button:nth-child(2) {
+  background: #f3954d;
+}
+.trtools button:nth-child(3) {
+  background: #46bbba;
+}
+.trtools button:last-child {
+  background: #f15a70;
+}
+.trpart {
+  touch-action: pan-y;
+  display: flex;
+  align-items: flex-start;
+  position: relative;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  background: white;
+  padding: 13px 16px;
+  transition: transform 0.17s ease-out;
+  transform: translateX(0);
+}
+.trswipe.reveal .trpart {
+  transform: translateX(-69%);
+}
+.trpart > .icon {
+  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+}
+.trpart .grow {
+  min-width: 0;
+}
+.trpart .grow > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trpart b {
+  font-size: 16px;
+  font-weight: 450;
+}
+.trpart > span:last-child {
+  font-size: 15px;
+}
+.trpart p {
+  font-size: 13px;
+  color: #888;
+  margin: 3px 0;
+}
+.trsub {
+  gap: 5px;
+  font-size: 11px;
+  margin-top: 2px;
+}
+#nav:has(.trfoot) {
+  padding: 0 0 env(safe-area-inset-bottom);
+  z-index: 3;
+}
+#nav .trfoot {
+  display: flex;
+  width: 100%;
+}
+#nav .trfoot button {
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  flex-direction: row;
+  font-size: 13px;
+  gap: 4px;
+  min-height: 54px;
+  color: #777;
+}
+#nav .trfoot .on {
+  color: #c27033;
+}
+.trchips {
+  display: flex;
+  gap: 6px;
+  padding: 7px 16px;
+  flex-wrap: wrap;
+  border-top: 1px solid #eee;
+}
+.trchips button {
+  background: #fff5ee;
+  padding: 4px 10px;
+  border-radius: 18px;
+  font-size: 12px;
+  color: #a66436;
+}
+.trcal {
+  padding: 0 8px 13px;
+}
+.trcal .week {
+  gap: 3px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.trcal .day {
+  min-width: 0;
+  min-height: 63px;
+  align-content: start;
+  gap: 2px;
+}
+.trcal .day b {
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 400;
+  width: 31px;
+  height: 31px;
+}
+.trcal .day.in b {
+  background: #ffd7cf;
+}
+.trcal .day.out b {
+  background: #b4e9e8;
+}
+.trcal .day.on b {
+  outline: 1px solid #333;
+}
+.trcal .day small {
+  font-size: 9px;
+  line-height: 1.25;
+  max-width: 100%;
+  overflow: hidden;
+}
+.trcal .calHead {
+  margin: 5px 0 9px;
+}
+.trcal + section {
+  border-top: 10px solid #f8f8f8;
+  padding-bottom: 78px;
+}
+.trdatebar {
+  justify-content: center;
+  gap: 12px;
+  font-size: 16px;
+}
+.trdatebar .icon {
+  width: 30px;
+}
+#nav:has(.trfloat) {
+  border: 0;
+  padding: 0;
+}
+#nav .trfloat {
+  position: absolute;
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  right: 19px;
+  width: 54px;
+  height: 54px;
+  color: #7d3616;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #ffe1cd, #ffb898);
+  border-radius: 21px;
+  box-shadow: 0 3px 10px #df804b21;
+}
+.trsection {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  inset: 0;
+  background: white;
+  overflow: auto;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  animation: enter 0.15s ease-out;
+  --accent: #279f9f;
+}
+.trtop {
+  flex: none;
+  padding-right: 16px;
+}
+.trtop .trsave {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(116deg, #f1bd88, #efa35f);
+  color: white;
+  border-radius: 22px;
+  width: 51px;
+  height: 33px;
+}
+.trtop .trcustom {
+  font-size: 12px;
+  color: #b17136;
+  background: #fff7f0;
+  border-radius: 99px;
+  padding: 6px 12px;
+  margin-right: 7px;
+}
+.trtabs {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  padding: 0 19px;
+  min-height: 45px;
+  overflow: auto;
+  scrollbar-width: none;
+  box-shadow: 0 4px 9px #00000005;
+  flex-shrink: 0;
+}
+.trtabs button {
+  white-space: nowrap;
+  height: 42px;
+  position: relative;
+  font-size: 14px;
+  color: #999;
+}
+.trtabs button.on {
+  color: #272727;
+  font-size: 17px;
+}
+.trtabs .on:after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 4px;
+  border-radius: 100%;
+  left: 50%;
+  bottom: 3px;
+  transform: translateX(-50%);
+  background: #ffd5b0;
+}
+.trbody {
+  padding: 10px 20px 16px 26px;
+}
+.tramount {
+  width: 100%;
+  text-align: left;
+  color: var(--accent);
+  font-size: clamp(29px, 8.8vw, 43px);
+  font-weight: 300;
+  min-height: 86px;
+  line-height: 1.25;
+  border-bottom: 2px solid var(--accent);
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+  justify-content: space-between;
+}
+.tramount button {
+  min-width: 44px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #666;
+}
+.tramount button svg {
+  color: #333;
+}
+.trline {
+  min-height: 58px;
+  border-bottom: 1px solid #f6f6f7;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  font-size: 16px;
+}
+.trline > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #969697;
+  flex-shrink: 0;
+}
+.trline > span:nth-child(2) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.trline input,
+.trline select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  appearance: none;
+  padding: 6px 0;
+  font-size: 16px;
+}
+.trfields {
+  margin-top: 18px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.trfields button,
+.trfields label {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 6px 12px;
+  background: #f6f6f8;
+  border-radius: 15px;
+  font-size: 13px;
+}
+.trfields input,
+.trfields select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.trsection .trfill {
+  flex: 1;
+}
+.trpadbar {
+  display: flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  padding: 0 10px;
+}
+.trpadbar button {
+  display: grid;
+  place-items: center;
+  box-shadow: 0 -3px 12px #00000009;
+  width: 48px;
+  border-radius: 10px 10px 0 0;
+  height: 34px;
+}
+.trpad {
+  display: grid;
+  grid-template-columns: 11% 1fr 14%;
+  flex-shrink: 0;
+  gap: 1px;
+  background: white;
+  border-top: 1px solid #efefef;
+}
+.trpad > div {
+  display: grid;
+  gap: 1px;
+}
+.trpad .trdigits {
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(4, clamp(41px, 6.2dvh, 58px));
+}
+.trpad .trmath {
+  grid-template-rows: 1fr 1fr 2fr;
+}
+.trpad .trmodes {
+  grid-template-rows: 1fr 1fr 1fr;
+}
+.trpad button {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(110deg, #fbfbfc, #f6f6f8);
+  font-size: 20px;
+  font-weight: 500;
+}
+.trpad .trmodes button,
+.trpad .trmath button:last-child {
+  font-size: 13px;
+  line-height: 1.3;
+}
+.trpad .trmodes button.on {
+  color: var(--accent);
+  background: #fff;
+}
+.trpad .trmath button:last-child {
+  background: linear-gradient(110deg, #f4c28e, #efa55c);
+  color: #fff;
+  font-size: 15px;
+}
+.trselectrow,
+.trchoice {
+  width: 100%;
+  text-align: left;
+  padding: 14px 4px;
+  min-height: 50px;
+  gap: 8px;
+  justify-content: space-between;
+  border-bottom: 1px solid #f6f6f6;
+}
+.trchoice {
+  justify-content: center;
+}
+.trselectrow > span {
+  min-width: 64px;
+  color: #888;
+  flex-shrink: 0;
+}
+.trselectrow select,
+.trselectrow input {
+  max-width: 73%;
+  font-size: 14px;
+  text-align: right;
+  background: transparent;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+}
+.trselectrow input[type='number'] {
+  max-width: 32%;
+  background: #f8f8f8;
+  padding: 5px 9px;
+  border-radius: 99px;
+}
+.trpanel .act,
+.trbar .act {
+  border-radius: 30px;
+  margin-top: 12px;
+}
+.trpanel .act:not(.secondary),
+.trbar .act:not(.secondary) {
+  background: linear-gradient(90deg, #f3be8a, #eea463);
+  color: white;
+}
+.trpanel .act.secondary {
+  max-width: 27%;
+  background: #fff7f1;
+  color: #bb7d47;
+}
+.trlist {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 15px;
+}
+.trlist button {
+  background: #f7f7f8;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  min-height: 54px;
+  padding: 8px 3px;
+  font-size: 14px;
+}
+.trlist button.on {
+  background: #fff0df;
+  color: #9a5427;
+}
+.trbar {
+  padding: 18px 20px;
+}
+.trbar input {
+  border-radius: 8px;
+  background: #f5f5f5;
+  min-height: 45px;
+  padding: 10px;
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+}
+.trpic {
+  display: block;
+  max-width: 100%;
+  max-height: 125px;
+  border-radius: 10px;
+  margin: 12px auto;
+}
+@media (max-height: 700px) {
+  .tramount {
+    min-height: 58px;
+    margin-bottom: 4px;
+  }
+  .trline {
+    min-height: 45px;
+  }
+  .trbody {
+    padding: 6px 17px 9px;
+  }
+  .trfields {
+    margin-top: 12px;
+  }
+  .trtabs {
+    min-height: 38px;
+  }
+  .trtop {
+    min-height: 44px;
+  }
+}
+.trsubpanel {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  background: #28231f55;
+}
+.trsubpanel .sheet {
+  max-height: 84%;
+}
+.tracts .act {
+  padding: 0 6px;
+  font-size: 14px;
+}
+.trline select,
+.trfields label,
+.trline input {
+  cursor: pointer;
+}
+.trfields label:focus-within {
+  outline: 1px solid #e4a056;
+}
