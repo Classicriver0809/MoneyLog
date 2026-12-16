@@ -1,0 +1,16 @@
+node_modules/
+ios/
+android/
+www/
+build/
+*.app
+*.apk
+*.ipa
+*.xcarchive
+*.jks
+*.mobileprovision
+*.p12
+
+*.zip
+*.aab
+*.p8

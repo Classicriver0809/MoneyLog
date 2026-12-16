@@ -1,0 +1,119 @@
+name: MoneyLog mobile
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android · Debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android app
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run android
+      - name: Build and check APK
+        run: |
+          cd android
+          bash gradlew --no-daemon :app:assembleDebug
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          unzip -p "$apk" assets/public/index.html | grep 'data-mobile data-server'
+          cp "$apk" ../MoneyLog-debug.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MoneyLog-Android-debug
+          path: mobile/MoneyLog-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    name: iOS · Simulator
+    runs-on: macos-26
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Prepare iOS app
+        run: |
+          xcodebuild -version
+          npm ci --no-audit --no-fund
+          npm test
+          npm run ios
+      - name: Build and check simulator app
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$PWD/build" CODE_SIGNING_ALLOWED=NO build
+          app=build/Build/Products/Debug-iphonesimulator/App.app
+          test -x "$app/App"
+          grep 'data-mobile data-server' "$app/public/index.html"
+          ditto -c -k --keepParent "$app" MoneyLog-simulator.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MoneyLog-iOS-simulator
+          path: mobile/MoneyLog-simulator.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  service:
+    name: Shared ledger · Web and Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Test shared ledger and demo
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
+          npm run smoke
+      - name: Check self-hosted service
+        run: |
+          docker compose config --quiet
+          docker compose up -d --build --wait --wait-timeout 90
+          curl --fail --silent http://127.0.0.1:8190/health
+          curl --fail --silent http://127.0.0.1:8190/ | grep data-server
+          curl --fail --silent -H 'X-MoneyLog: 1' http://127.0.0.1:8190/api/state | grep '"setup":true'
+      - if: failure()
+        run: docker compose logs --tail=50

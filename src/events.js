@@ -76,7 +76,7 @@ function dispatch(cmd) {
       commit()
       return
     case 'delete':
-      ask('删除这笔流水？', x.c + ' · ' + money(x.n) + ' 元，将同步更新演示余额和统计。', 'remove:' + i)
+      ask('删除这笔流水？', x.c + ' · ' + money(x.n) + ' 元，将同步更新余额和统计。', 'remove:' + i)
       return
     case 'reset':
       ask('还原全部演示数据？', '所有账本、本机试记和预算都将还原。请提前导出需要保留的流水。', 'restore')
@@ -114,6 +114,7 @@ document.addEventListener('change', (e) => {
   }
 })
 document.addEventListener('keydown', (e) => {
+  if (onlineMode && (writing || !signedIn)) return
   if (e.key === 'Escape') return layer.innerHTML ? closeSheet() : view !== '首页' && action('back')
   if (
     !form ||
@@ -127,6 +128,6 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Backspace') keypad('退格')
   if (e.key === 'Enter') {
     e.preventDefault()
-    commit()
+    action('save')
   }
 })

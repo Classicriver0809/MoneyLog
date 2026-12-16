@@ -69,7 +69,7 @@ const options = (labels, i, all = '') =>
     .map((n, j) => '<option value="' + j + '" ' + (j === i ? 'selected' : '') + '>' + n + '</option>')
     .join('')
 function accounts() {
-  let balances = currentBook ? [0, 0, 0, 0] : [1540000, 95600, 1580000, 720000]
+  let balances = onlineMode || currentBook ? [0, 0, 0, 0] : [1540000, 95600, 1580000, 720000]
   for (let x of book) {
     balances[x.a] += x.t === 1 ? x.n : -x.n
     if (x.t === 2) balances[x.b] += x.n
@@ -77,7 +77,9 @@ function accounts() {
   return (
     '<section class="hero"><div>账户总余额（元）</div><strong>' +
     money(balances.reduce((s, n) => s + n, 0)) +
-    '</strong><small style="color:#895124">含演示期初余额</small></section><section class="box">' +
+    '</strong><small style="color:#895124">' +
+    (onlineMode ? '按账本流水计算，期初为零' : '含演示期初余额') +
+    '</small></section><section class="box">' +
     accts
       .map((a, i) =>
         btn(

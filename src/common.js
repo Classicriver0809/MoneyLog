@@ -1,3 +1,12 @@
+const isMobile = !!document.documentElement?.hasAttribute?.('data-mobile')
+const onlineMode =
+  !!document.documentElement?.hasAttribute?.('data-server') &&
+  !(isMobile && new URLSearchParams(location.search).get('demo') === '1')
+function demoReturn() {
+  return isMobile || globalThis.location?.pathname === '/demo'
+    ? '<a class="demo-return" href="' + (isMobile ? '?' : '/') + '">退出演示，返回我的账本</a>'
+    : ''
+}
 const $ = (id) => document.getElementById(id),
   main = $('main'),
   layer = $('layer')

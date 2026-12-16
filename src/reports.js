@@ -415,14 +415,21 @@ function rpDownload() {
   const rows = rpRows(rpEx)
   if (rows.length === 1) return toast('所选范围没有可导出的流水')
   const [start, end] = rpBounds(rpEx)
-  const link = document.createElement('a'),
-    url = URL.createObjectURL(new Blob([rpEncode(rows)], { type: 'text/csv;charset=utf-8;' }))
-  link.download =
+  const filename =
     [
       String(bookName).replace(/[\\/:*?"<>|]/g, '_'),
       rpEx.mode ? '报表' : '流水',
       rpEx.period === 5 ? '全部时间' : start + '至' + end,
     ].join('-') + '.csv'
+  const csv = rpEncode(rows)
+  if (isMobile) {
+    return window
+      .saveMobileCSV(filename, csv)
+      .catch((err) => toast(/cancel|取消/i.test(err.message) ? '已取消' : '无法分享 CSV，请检查文件权限'))
+  }
+  const link = document.createElement('a'),
+    url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+  link.download = filename
   link.href = url
   document.body.append(link)
   link.click()
@@ -475,7 +482,9 @@ function rpAction(k, v) {
       const val = $('rp-n').value.trim()
       if (!/^\d{1,9}(\.\d{1,2})?$/.test(val) || Number(val) <= 0)
         return toast('请输入大于零的金额，最多两位小数')
-      rpBudgets.set(rpBudgetKey(), Math.round(Number(val) * 100))
+      const n = Math.round(Number(val) * 100)
+      if (onlineMode) return submitChange({ type: 'budget', month, kind: rpBType, n })
+      rpBudgets.set(rpBudgetKey(), n)
       closeSheet()
       toast('已保存')
       break

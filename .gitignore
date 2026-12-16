@@ -9,3 +9,13 @@ dist/
 *.db
 *.sqlite*
 .env*
+data/
+backups/
+*.enc
+*.key
+*.pem
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+*.mlbak

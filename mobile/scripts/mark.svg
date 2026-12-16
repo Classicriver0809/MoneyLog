@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="cover" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="1" stop-color="#ffe7c7"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#ffc677"/>
+      <stop offset="1" stop-color="#ff8747"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-9 126 125)">
+    <rect x="58" y="47" width="132" height="178" rx="21" fill="#10333D"/>
+    <rect x="58" y="38" width="132" height="178" rx="21" fill="url(#cover)"/>
+    <path d="M84 38H79Q58 38 58 59V195Q58 216 79 216H84Z" fill="#64c7ae"/>
+    <path d="M108 68H165M108 96H147" fill="none" stroke="#246260" stroke-width="10" stroke-linecap="round"/>
+    <path fill="#ffc172" d="M105 216v-38l17 5v33l-8-7z"/>
+  </g>
+  <circle cx="172" cy="163" r="57" fill="#123f48"/>
+  <circle cx="172" cy="163" r="48" fill="url(#coin)"/>
+  <path d="M153 140L172 162L191 140M172 162V190M154 163H190M154 177H190" stroke="#753F23" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

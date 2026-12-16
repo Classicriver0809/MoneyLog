@@ -198,4 +198,4 @@ function logOp(s) {
 const logEvent = logOp
 let calDate = today,
   trendDay = today
-seed()
+if(!onlineMode)seed()

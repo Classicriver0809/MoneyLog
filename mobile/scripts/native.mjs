@@ -1,0 +1,53 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { icons } from './icons.mjs'
+import { web } from './web.mjs'
+
+const target = process.argv[2]
+if (!['android', 'ios'].includes(target)) throw new Error('Expected android or ios')
+process.chdir(fileURLToPath(new URL('../', import.meta.url)))
+await web()
+const args = existsSync(target) ? ['sync', target] : ['add', target]
+if (target === 'ios' && args[0] === 'add') args.push('--packagemanager', 'SPM')
+execFileSync(process.execPath, ['node_modules/@capacitor/cli/bin/capacitor', ...args], {
+  stdio: 'inherit',
+  env: { ...process.env, CAPACITOR_DISABLE_TELEMETRY: '1' },
+})
+function patch(file, match, replacement) {
+  const text = readFileSync(file, 'utf8')
+  if (text.includes(replacement)) return
+  if (!text.includes(match)) throw new Error('Unexpected Capacitor template: ' + file)
+  writeFileSync(file, text.replaceAll(match, replacement))
+}
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+if (target === 'android') {
+  patch(
+    'android/app/src/main/AndroidManifest.xml',
+    'android:allowBackup="true"',
+    'android:allowBackup="false" android:usesCleartextTraffic="false"',
+  )
+  patch('android/app/build.gradle', 'versionName "1.0"', 'versionName "' + version + '"')
+  patch('android/app/src/main/res/values/ic_launcher_background.xml', '#FFFFFF', '#123F48')
+  writeFileSync(
+    'android/app/src/main/res/xml/file_paths.xml',
+    '<?xml version="1.0" encoding="utf-8"?>\n<paths><cache-path name="exports" path="MoneyLogExports/" /></paths>\n',
+  )
+} else {
+  patch(
+    'ios/App/App/Info.plist',
+    '<key>CFBundleDevelopmentRegion</key>',
+    '<key>UIUserInterfaceStyle</key><string>Light</string>\n\t<key>CFBundleDevelopmentRegion</key>',
+  )
+  patch(
+    'ios/App/App/Info.plist',
+    '<key>CFBundleDisplayName</key>',
+    '<key>NSLocalNetworkUsageDescription</key>\n\t<string>连接你指定的局域网账本服务器，用于多人记账和同步。</string>\n\t<key>CFBundleDisplayName</key>',
+  )
+  patch(
+    'ios/App/App.xcodeproj/project.pbxproj',
+    'MARKETING_VERSION = 1.0;',
+    'MARKETING_VERSION = ' + version + ';',
+  )
+}
+icons(target)

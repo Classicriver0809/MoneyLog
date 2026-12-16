@@ -123,6 +123,7 @@ function storageButton() {
   )
 }
 function action(cmd) {
+  if (onlineMode) return remoteAction(cmd)
   if (cmd === 'local') {
     if (!stIsAdmin()) return toast('请先切换至管理员')
     if (localError) return show(sheetTitle('本机保存') + '<p class="hint">' + esc(localError) + '</p>')
@@ -159,6 +160,9 @@ function action(cmd) {
   )
     saveMemory()
 }
-loadMemory()
-paint()
-if (localError) toast(localError)
+if (onlineMode) void bootRemote()
+else {
+  loadMemory()
+  paint()
+  if (localError) toast(localError)
+}

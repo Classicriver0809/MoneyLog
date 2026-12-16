@@ -106,6 +106,7 @@ function closingAction(k, i) {
         const value = $('scope' + key).value
         if (value !== '') lock[key] = Number(value)
       }
+      if (onlineMode) return submitChange({ type: 'seal', lock }, '已封账')
       closings().push(lock)
       logOp('封账 · ' + title)
       closeSheet()
@@ -138,6 +139,7 @@ function closingAction(k, i) {
         allBooks.some((b, j) => j !== currentBook && b.bookName === name)
       )
         return !stDeny('请输入不重复的有效账本名称')
+      if (onlineMode) return submitChange({ type: 'rename', name })
       logOp('账本名称更改为 ' + name)
       bookName = name
       saveLedger()

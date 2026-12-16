@@ -1,0 +1,18 @@
+{
+  "appId": "dev.moneylog.app",
+  "appName": "MoneyLog",
+  "webDir": "www",
+  "backgroundColor": "#ffffff",
+  "loggingBehavior": "none",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "iosScheme": "capacitor",
+    "cleartext": false
+  },
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never" },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css", "style": "LIGHT", "initialViewportFitValueHint": "cover" }
+  }
+}

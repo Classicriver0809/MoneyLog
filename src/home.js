@@ -16,7 +16,11 @@ function paint() {
           '<h1>' +
           esc(bookName) +
           '</h1><span class="demo">' +
-          (remembered ? '本机试用' : '演示') +
+          (onlineMode
+            ? '<span id="syncState">' + (unavailable ? '同步暂停' : esc(stRoleFor(active))) + '</span>'
+            : remembered
+              ? '本机试用'
+              : '演示') +
           '</span>',
         'flex',
         '切换账本',
@@ -281,12 +285,16 @@ function homepage() {
         '</section>') +
     '<p class="demo-label">' +
     esc(
-      localError ||
-        (remembered
-          ? '本机试用 · 试记已保存在当前浏览器，不含图片'
-          : '演示账本 · 刷新后还原，可在设置开启本机保存'),
+      onlineMode
+        ? people[active] + ' · ' + (unavailable ? '同步暂停，请检查网络' : '已连接共享账本')
+        : localError ||
+            (remembered
+              ? '本机试用 · 试记已保存在当前浏览器，不含图片'
+              : '演示账本 · 刷新后还原，可在设置开启本机保存'),
     ) +
-    '</p></div>'
+    '</p>' +
+    (!onlineMode ? demoReturn() : '') +
+    '</div>'
   )
 }
 function calendar() {
@@ -357,7 +365,11 @@ function ledgerMenu() {
       )
       .join('') +
     btn('create:账本', icon('plus', 18) + ' 新建账本', 'act wide') +
-    '</section><p class="hint">各账本的流水、成员和预算独立。如需保留试记，请在设置中开启本机保存。</p>'
+    (onlineMode ? btn('joinBook', icon('members', 18) + ' 使用邀请码加入', 'act secondary wide') : '') +
+    '</section><p class="hint">各账本的流水、成员和预算独立。' +
+    (onlineMode ? '' : '如需保留试记，请在设置中开启本机保存。') +
+    '</p>' +
+    (onlineMode ? '' : demoReturn())
   )
 }
 function tags() {
@@ -393,6 +405,8 @@ function tags() {
   )
 }
 function guide() {
+  if (onlineMode)
+    return '<section class="guide"><h3>如何共用账本？</h3><p>管理员在「成员」中选择角色并生成一次性邀请码。新用户从登录页注册加入。已有账号点首页左上角账本名称，使用邀请码加入。</p><h3>谁能修改流水？</h3><p>大家都能查看账本。成员只能新增和修改自己的流水，管理员和财务可维护全部流水，合伙人只读。点成员姓名可以查看其当月流水。</p><h3>如何改账和退款？</h3><p>点开流水，选择编辑、退款或删除。退款会冲减支出。管理员可以在回收站恢复误删流水，在「封账」中保护已结算的记录。</p><h3>账本如何同步？</h3><p>保存成功后才会更新余额。其他设备通常几秒后看到变化。编辑时暂停自动刷新，有冲突时请核对最新数据后重新提交。</p><h3>如何导出？</h3><p>管理员和财务可从「数据导出」筛选并导出流水或分类报表。CSV 为明文，请保管好文件。</p></section>'
   return '<section class="guide"><h3>如何切换账本？</h3><p>轻点首页左上角账本名称，切换或创建演示账本。首页的数字会随记账更新。</p><h3>如何记一笔？</h3><p>底部加号打开记账页，选择分类、账户、日期和成员。键盘支持加减。转账只改变两个账户的余额。</p><h3>如何退货或改账？</h3><p>在流水中左滑或点开一笔支出，可复制、编辑、退款或删除。退款冲减支出。删除后可在设置的流水回收站恢复。</p><h3>如何查看成员流水？</h3><p>点成员姓名，查看该成员的流水或切换记账人。所有身份及权限均在本地演示。</p><h3>结算后如何避免改账？</h3><p>管理员在设置里打开封账，选择日期、账户、成员、商家或项目，解封后才能改动对应流水。</p><h3>如何导出？</h3><p>从首页或设置进入数据导出，按需选择周期、分类、成员等条件。流水明细和分类报表均可导出 CSV。</p><h3>演示数据保留多久？</h3><p>默认刷新后还原。可在设置中开启本机保存，图片只在当前页面有效。数据未加密，请用虚构信息试记。</p></section>'
 }
 function homeAction(k, v, i) {
@@ -425,6 +439,13 @@ function homeAction(k, v, i) {
         arr = v === '商家' ? merchants : projects
       if (!/^[A-Za-z0-9\u4e00-\u9fff·（）() _-]{1,14}$/.test(s)) return toast('请输入 1 到 14 位名称')
       if ((v === '账本' ? allBooks.map((b) => b.bookName) : arr).includes(s)) return toast('名称已存在')
+      if (onlineMode)
+        return submitChange(
+          v === '账本'
+            ? { type: 'create', name: s }
+            : { type: 'tag', kind: v === '商家' ? 'm' : 'j', name: s },
+          '已新建' + v,
+        )
       if (v === '账本') {
         allBooks.push(newLedger(s))
         selectLedger(allBooks.length - 1)

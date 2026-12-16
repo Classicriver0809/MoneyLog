@@ -1,0 +1,25 @@
+name: moneylog
+services:
+  moneylog:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8190:8190"
+    environment:
+      PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:-}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777,nosuid,nodev,noexec
+    volumes:
+      - data:/app/data
+      - backups:/app/backups
+      - keys:/app/keys
+
+volumes:
+  data:
+  backups:
+  keys:

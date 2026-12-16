@@ -19,13 +19,16 @@ function trSubpanel(title, contents) {
   layer.append(panel)
 }
 const trIcon = (a, k, label) => btn(a, icon(k, 22, 1.6), 'icon', label)
+const trEditable = (x) => !onlineMode || stManageAll() || (stRoleFor(active) === '成员' && x.p === active)
 const trTools = (x) =>
-  '<div class="trtools" inert>' +
-  btn('trCopy:' + x.id, '复制') +
-  btn('edit:' + x.id, '编辑') +
-  (x.t === 0 && x.n > 0 ? btn('trRefund:' + x.id, '退款') : '') +
-  btn('delete:' + x.id, '删除') +
-  '</div>'
+  !trEditable(x)
+    ? ''
+    : '<div class="trtools" inert>' +
+      btn('trCopy:' + x.id, '复制') +
+      btn('edit:' + x.id, '编辑') +
+      (x.t === 0 && x.n > 0 ? btn('trRefund:' + x.id, '退款') : '') +
+      btn('delete:' + x.id, '删除') +
+      '</div>'
 function items(a) {
   return a.length
     ? a
@@ -70,7 +73,8 @@ document.addEventListener('pointerdown', (e) => {
       n.querySelector('.trtools').inert = true
     }
   })
-  trSwipe = r && e.target.closest('.trpart') ? { r, x: e.clientX, y: e.clientY } : null
+  trSwipe =
+    r && r.querySelector('.trtools') && e.target.closest('.trpart') ? { r, x: e.clientX, y: e.clientY } : null
 })
 document.addEventListener('pointerup', (e) => {
   const s = trSwipe
@@ -223,12 +227,16 @@ function detail(x) {
       (x.j ? row('项目', esc(projects[x.j])) : '') +
       row('备注', esc(x.note) || '无') +
       (x.photo ? '<img class="trpic" alt="票据" src="' + esc(x.photo) + '">' : '') +
-      '<div class="flex tracts">' +
-      btn('trCopy:' + x.id, '复制', 'act secondary') +
-      (x.t === 0 && x.n > 0 ? btn('trRefund:' + x.id, '退款', 'act secondary') : '') +
-      btn('delete:' + x.id, '删除', 'act danger') +
-      btn('edit:' + x.id, '编辑', 'act') +
-      '</div>',
+      (!trEditable(x)
+        ? '<p class="hint">' +
+          (stRoleFor(active) === '成员' ? '这笔流水由其他成员记录，只能查看。' : '当前角色只可查看账本。') +
+          '</p>'
+        : '<div class="flex tracts">' +
+          btn('trCopy:' + x.id, '复制', 'act secondary') +
+          (x.t === 0 && x.n > 0 ? btn('trRefund:' + x.id, '退款', 'act secondary') : '') +
+          btn('delete:' + x.id, '删除', 'act danger') +
+          btn('edit:' + x.id, '编辑', 'act') +
+          '</div>'),
   )
 }
 function trFilter() {
@@ -348,7 +356,7 @@ function editor() {
       '</div><div class="trbody"><div class="tramount"><div id="amt" class="grow">' +
       (f.num || '0.00') +
       '</div>' +
-      btn('trPhoto', icon('pencil', 19) + (f.photo ? '移除图片' : '附图')) +
+      (onlineMode ? '' : btn('trPhoto', icon('pencil', 19) + (f.photo ? '移除图片' : '附图'))) +
       '<input hidden type="file" id="trFile" accept="image/png,image/jpeg,image/webp"></div>' +
       (f.t === 2
         ? acc('a', '转出') + acc('b', '转入')
@@ -372,7 +380,7 @@ function editor() {
       '</span><input type="date" aria-label="日期" data-field="d" value="' +
       f.d +
       '" min="1900-01-01" max="2199-12-31"></label>' +
-      (stManageAll() ? pick('p', '成员', people) : '<label>' + esc(people[active]) + '</label>') +
+      (!onlineMode && stManageAll() ? pick('p', '成员', people) : '<label>' + esc(people[f.p]) + '</label>') +
       pick('m', '商家', merchants) +
       pick('j', '项目', projects) +
       '</div>' +
@@ -449,6 +457,10 @@ function commit() {
       return toast('退款金额超过可退金额')
     x.n = -amount
   } else x.n = amount
+  if (onlineMode) {
+    if (!x.id) x.time = new Date().toTimeString().slice(0, 5)
+    return submitChange({ type: 'save', entry: x }, '已保存 · ' + x.c + ' ' + money(x.n) + ' 元')
+  }
   let editing = !!x.id
   if (editing) {
     if (book.some((y) => y.refId === x.id)) return toast('请先处理关联退款')

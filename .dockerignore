@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!.dockerignore
+!package.json
+!serve.mjs
+!index.html
+!server/
+server/**
+!server/*.mjs
+!src/
+src/**
+!src/*.css
+!src/*.js
+!src/*.svg

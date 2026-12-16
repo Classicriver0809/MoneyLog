@@ -1,0 +1,27 @@
+{
+  "name": "moneylog-mobile",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "web": "node scripts/web.mjs",
+    "android": "node scripts/native.mjs android",
+    "ios": "node scripts/native.mjs ios",
+    "test": "node --test scripts/check.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/filesystem": "8.1.6",
+    "@capacitor/ios": "8.7.1",
+    "@capacitor/share": "8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1",
+    "@resvg/resvg-js": "2.6.2",
+    "esbuild": "0.25.12"
+  }
+}

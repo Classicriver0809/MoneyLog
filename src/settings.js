@@ -8,6 +8,9 @@ const stNotes = [
 const stRoleFor = (p) => (roles[p] === '只读' ? '合伙人' : roles[p])
 const stIsAdmin = () => stRoleFor(active) === '管理员'
 const stManageAll = () => stIsAdmin() || stRoleFor(active) === '财务'
+const stEnabled = (p) => !onlineMode || allBooks[currentBook].enabled[p]
+const stMemberCount = () => people.filter((_, i) => stEnabled(i)).length
+const stCanEdit = (p) => stIsAdmin() && (!onlineMode || (p > 0 && p !== active && !!people[p]))
 const stDeny = (message) => {
   toast(message)
   return false
@@ -28,8 +31,9 @@ const stAdminOnly = new Set([
   'restore',
 ])
 const stChanges = new Set(['edit', 'delete', 'remove', 'trRefund'])
-// Local role preview only. The identity switcher is intentionally available to every role.
+// Only the demo lets users switch identities and create local members.
 function canAct(k, v, i, x) {
+  if (onlineMode && ['setUse', 'setCreate', 'setEditNow', 'setSave'].includes(k)) return false
   if (stIsAdmin()) return true
   const target = k === 'go' || k === 'tab' ? v : ''
   if (stAdminOnly.has(k) || target === '流水回收站' || ((k === 'create' || k === 'make') && v !== '账本'))
@@ -85,11 +89,11 @@ function settings() {
         ' · ' +
         esc(stRoleFor(active)) +
         '</small></div>' +
-        stPill('切换记账人'),
+        stPill(onlineMode ? '成员管理' : '切换记账人'),
       'st-banner',
     ) +
       '<div class="st-grid">' +
-      stTile('go:成员', 'members', '成员与角色管理', people.length + ' 人一起记账') +
+      stTile('go:成员', 'members', '成员与角色管理', stMemberCount() + ' 人一起记账') +
       stTile('go:账户', 'wallet', '账户管理', accts.length + ' 个记账账户') +
       stTile(
         'go:流水回收站',
@@ -121,30 +125,52 @@ function settings() {
           stNav('go:商家', 'bag', '商家管理') +
           stNav('go:项目', 'book', '项目管理'),
       ) +
-      storageButton() +
-      (stIsAdmin() ? stList(btn('reset', '还原演示数据', 'st-slim')) : '') +
-      stDesc('演示模式刷新还原，开启本机保存后可保留试记。请勿填写真实的财务或身份信息。'),
+      (onlineMode
+        ? accountSettings()
+        : storageButton() +
+          (stIsAdmin() ? stList(btn('reset', '还原演示数据', 'st-slim')) : '') +
+          stDesc('演示模式刷新还原，开启本机保存后可保留试记。请勿填写真实的财务或身份信息。')),
   )
 }
 function stPerson(p, detail) {
+  const tag = !stEnabled(p) ? '已停用' : active === p ? (onlineMode ? '本人' : '当前记账人') : ''
   return btn(
     'setPerson:' + p,
     stAvatar(p) +
-      stName(esc(people[p]) + (active === p ? '<span class="st-tag">当前记账人</span>' : ''), detail) +
+      stName(esc(people[p]) + (tag ? '<span class="st-tag">' + tag + '</span>' : ''), detail) +
       icon('right', 15),
     'st-row',
   )
 }
 function members() {
-  const entries = people
-    .map((_, i) =>
-      stPerson(i, esc(stRoleFor(i)) + ' · 本月 ' + monthly().filter((x) => x.p === i).length + ' 笔'),
+  const counts = people.map(() => 0)
+  for (const x of monthly()) counts[x.p]++
+  const entries = people.map((_, i) => stPerson(i, esc(stRoleFor(i)) + ' · 本月 ' + counts[i] + ' 笔'))
+  const heading = stList(
+    stNav('go:角色管理', 'members', '成员角色', stIsAdmin() ? '查看角色和分配成员' : '查看角色权限'),
+  )
+  if (onlineMode) {
+    const enabled = entries.filter((_, i) => stEnabled(i))
+    const disabled = entries.filter((_, i) => !stEnabled(i))
+    return stPage(
+      heading +
+        stHead('已加入成员（' + enabled.length + '）', true) +
+        stList(enabled.join('')) +
+        (disabled.length
+          ? stHead('已停用（' + disabled.length + '）', true) + stList(disabled.join(''))
+          : '') +
+        stDesc(
+          stIsAdmin()
+            ? '点选成员可查看流水、调整角色或停用访问。账本主人和本人权限不能修改。'
+            : '点选任意成员可查看当月流水。成员只能修改自己记录的流水。',
+        ) +
+        (stIsAdmin() ? stFooter('setInvite', '邀请成员') : ''),
     )
-    .join('')
+  }
   return stPage(
-    stList(stNav('go:角色管理', 'members', '成员角色', stIsAdmin() ? '查看角色和分配成员' : '查看角色权限')) +
+    heading +
       stHead('已加入成员（' + people.length + '）', true) +
-      stList(entries) +
+      stList(entries.join('')) +
       stDesc(
         '点击成员可切换记账人或查看当月流水。此处仅预览角色权限，任何人都能切换身份，未接入真实账号授权。',
       ) +
@@ -172,8 +198,12 @@ function stRolePage() {
         )
       })
       .join('') +
-      stDesc('仅供预览，界面会按当前角色限制操作。身份可自由切换，未接入真实账号授权。') +
-      (stIsAdmin() ? stFooter('setInvite', '新建成员') : ''),
+      stDesc(
+        onlineMode
+          ? '权限按账本单独设置。成员停用后无法访问此账本，历史流水仍会保留。'
+          : '仅供预览，界面会按当前角色限制操作。身份可自由切换，未接入真实账号授权。',
+      ) +
+      (stIsAdmin() ? stFooter('setInvite', onlineMode ? '邀请成员' : '新建成员') : ''),
   )
 }
 function stProfile(i) {
@@ -182,21 +212,32 @@ function stProfile(i) {
     '成员详情',
     '<div class="st-book">' +
       stAvatar(i) +
-      stName(esc(people[i]), esc(stRoleFor(i)) + (i === 0 ? ' · 账本主人' : '')) +
+      stName(
+        esc(people[i]),
+        esc(stRoleFor(i)) + (i === 0 ? ' · 账本主人' : '') + (stEnabled(i) ? '' : ' · 已停用'),
+      ) +
       '</div>' +
       summary(list) +
       stNav('setFlows:' + i, 'list', '查看流水', monthText(month) + ' · ' + list.length + ' 笔') +
-      (stIsAdmin()
-        ? stNav('setEdit:' + i, 'pencil', '编辑成员', i === 0 ? '修改名称' : '修改名称或角色')
+      (stCanEdit(i)
+        ? stNav(
+            'setEdit:' + i,
+            'pencil',
+            '编辑成员',
+            onlineMode ? '设置角色和访问权限' : i === 0 ? '修改名称' : '修改名称或角色',
+          )
         : '') +
-      (active !== i
-        ? btn('setUse:' + i, '切换为此记账人', 'st-primary wide')
-        : '<p class="st-note">当前记账人</p>'),
+      (onlineMode
+        ? ''
+        : active !== i
+          ? btn('setUse:' + i, '切换为此记账人', 'st-primary wide')
+          : '<p class="st-note">当前记账人</p>'),
   )
 }
 function stInvite() {
+  if (!stIsAdmin()) return
   stShow(
-    '邀请或创建成员',
+    onlineMode ? '邀请成员' : '邀请或创建成员',
     '<div class="st-book">' +
       badge('book', 0) +
       '<div><b>' +
@@ -204,17 +245,37 @@ function stInvite() {
       '</b><small>账本主人　' +
       esc(people[0]) +
       ' · ' +
-      people.length +
+      stMemberCount() +
       ' 人一起记账</small></div></div>' +
       '<div class="st-choice">' +
       stRoleSelect('成员') +
       '<small>为新成员指定角色</small></div>' +
-      '<label class="st-form">成员名称<input id="stName" maxlength="10" placeholder="输入演示昵称" autocomplete="off"></label>' +
-      '<p class="st-note">只创建本地演示成员，不发送邀请。昵称限 1 至 10 位汉字、英文字母或数字。</p>' +
-      btn('setCreate', icon('plus', 17) + ' 创建新成员', 'st-primary wide'),
+      (onlineMode
+        ? '<p class="st-note">邀请码 24 小时内有效，仅限一人使用。请私下发送给对方。</p>' +
+          btn('newInvite', '生成一次性邀请码', 'st-primary wide') +
+          stNav('revokeAsk', 'del', '撤销未使用的邀请', '已加入的成员不受影响')
+        : '<label class="st-form">成员名称<input id="stName" maxlength="10" placeholder="输入演示昵称" autocomplete="off"></label>' +
+          '<p class="st-note">只创建本地演示成员，不发送邀请。昵称限 1 至 10 位汉字、英文字母或数字。</p>' +
+          btn('setCreate', icon('plus', 17) + ' 创建新成员', 'st-primary wide')),
   )
 }
 function stEdit(i) {
+  if (!stCanEdit(i)) return
+  if (onlineMode) {
+    return stShow(
+      '编辑成员',
+      '<div class="st-book">' +
+        stAvatar(i) +
+        stName(esc(people[i])) +
+        '</div>' +
+        stRoleSelect(stRoleFor(i)) +
+        '<label class="st-form">账本访问<select aria-label="账本访问" id="memberEnabled">' +
+        options(['停用', '启用'], stEnabled(i) ? 1 : 0) +
+        '</select></label>' +
+        '<p class="st-note">停用后，该成员将无法访问此账本。历史流水仍会保留，之后可重新启用。</p>' +
+        btn('updateMember:' + i, '保存', 'st-primary wide'),
+    )
+  }
   stShow(
     '编辑成员',
     '<label class="st-form">成员名称<input id="stName" maxlength="10" value="' +
@@ -267,7 +328,7 @@ function stTrash() {
 }
 function stLogs() {
   return stPage(
-    stHead('本次账本操作记录', true) +
+    stHead(onlineMode ? '账本操作记录' : '本次账本操作记录', true) +
       stList(
         logs.length
           ? logs.map((t) => '<div class="st-log">' + esc(t) + '</div>').join('')
