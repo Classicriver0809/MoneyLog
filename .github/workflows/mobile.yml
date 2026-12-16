@@ -39,13 +39,27 @@ jobs:
           npm ci --no-audit --no-fund
           npm test
           npm run android
-      - name: Build and check APK
+      - name: Assemble debug APK
+        working-directory: mobile/android
+        shell: bash
         run: |
-          cd android
-          bash gradlew --no-daemon :app:assembleDebug
-          apk=app/build/outputs/apk/debug/app-debug.apk
+          set -o pipefail
+          if ! bash gradlew --no-daemon --console=plain --max-workers=2 \
+              -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" :app:assembleDebug 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
+            # Show a short compiler diagnostic in the job summary even without log access.
+            grep -Ei '(^e: |error:|^Execution failed|^ *> |^Caused by:|^Exception in thread|^.* FAILED$|^FAILURE:)' "$RUNNER_TEMP/gradle.log" \
+              | cut -c1-360 | tail -22 | sed 's/%/%25/g;s/^/::error title=Android compiler::/' || true
+            exit 1
+          fi
+      - name: Verify packaged assets and signature
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
           unzip -p "$apk" assets/public/index.html | grep 'data-mobile data-server'
-          cp "$apk" ../MoneyLog-debug.apk
+          unzip -p "$apk" assets/public/src/remote.js | grep 'function bootRemote'
+          tools=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$tools" verify "$apk"
+          cp "$apk" MoneyLog-debug.apk
       - uses: actions/upload-artifact@v6
         with:
           name: MoneyLog-Android-debug
