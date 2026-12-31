@@ -482,7 +482,7 @@ function transactionAction(k, v, i, x) {
       form = {
         t: 0,
         p: active,
-        d: view === '记账日历' ? calDate : f.d || today,
+        d: view === '记账日历' ? calDate : f.d || date(new Date()),
         a: f.a ?? 0,
         b: f.a === 1 ? 0 : 1,
         m: f.m || 0,
@@ -502,7 +502,7 @@ function transactionAction(k, v, i, x) {
         toast('请在标准模式下复制转账')
         break
       }
-      form = { ...x, id: undefined, d: today, p: active, num: String(Math.abs(x.n) / 100) }
+      form = { ...x, id: undefined, d: date(new Date()), p: active, num: String(Math.abs(x.n) / 100) }
       delete form.refId
       editor()
       break

@@ -12,6 +12,7 @@ WORKDIR /app
 RUN install -d -m 0700 -o node -g node /app/data /app/backups /app/keys
 COPY index.html package.json serve.mjs ./
 COPY server/*.mjs ./server/
+COPY pwa/manifest.webmanifest pwa/worker.js pwa/*.png ./pwa/
 COPY src/*.css src/*.js src/*.svg ./src/
 
 USER node

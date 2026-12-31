@@ -1,0 +1,59 @@
+.pwa-install {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #155a57;
+  margin: 4px auto 0;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.pwa-steps {
+  border: 0;
+  border-radius: 22px;
+  width: min(360px, 92vw);
+  padding: 21px;
+  color: #192c2b;
+}
+.pwa-steps::backdrop {
+  background: #10272666;
+}
+.pwa-steps img {
+  border-radius: 10px;
+}
+.pwa-steps h3 {
+  margin: 18px 0 4px;
+}
+.pwa-steps p {
+  color: #455752;
+  line-height: 1.65;
+}
+.pwa-steps .pwa-note {
+  margin: 18px 0;
+  font-size: 13px;
+  color: #155a57;
+  background: #f1f7f5;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+.pwa-steps .act {
+  background: #155a57;
+  color: white;
+}
+@media (display-mode: standalone) {
+  html[data-server]:not([data-mobile]) body {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  html[data-server]:not([data-mobile]) #app {
+    width: 100%;
+    max-width: 720px;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .pwa-install {
+    display: none;
+  }
+}

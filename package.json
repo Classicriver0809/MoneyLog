@@ -1,6 +1,6 @@
 {
   "name": "moneylog",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "可自托管的多人共享生意账本",
   "scripts": {
@@ -8,7 +8,9 @@
     "test": "node --test tests/*.test.mjs tests/*.test.cjs",
     "build": "node scripts/bundle.mjs",
     "backup": "node server/backup.mjs create",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "offline-test": "node scripts/offline-smoke.mjs && node scripts/pwa-smoke.mjs",
+    "native-sync-test": "npm --prefix mobile run web && node scripts/native-sync-smoke.mjs"
   },
   "engines": {
     "node": ">=24"

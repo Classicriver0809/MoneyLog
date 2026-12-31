@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "MoneyLog 生意账本",
+  "short_name": "MoneyLog",
+  "description": "和家人、伙伴一起记账，查看流水与收支报表。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#ffffff",
+  "background_color": "#f7f7f4",
+  "icons": [
+    { "src": "/pwa/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/pwa/icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "/pwa/maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

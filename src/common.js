@@ -79,8 +79,6 @@ function avatar(i, n = 38) {
 }
 const two = (n) => ('0' + n).slice(-2),
   date = (d) => d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()),
-  now = new Date(),
-  today = date(now),
   shift = (d, n) => {
     let a = new Date(d + 'T12:00:00')
     a.setDate(a.getDate() + n)
@@ -98,3 +96,4 @@ const two = (n) => ('0' + n).slice(-2),
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
+let today = date(new Date())

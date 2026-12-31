@@ -5,8 +5,24 @@ import { createContext, runInContext } from 'node:vm'
 import { web } from './web.mjs'
 import { art } from './icons.mjs'
 import { expireExports, saveMobileCSV } from './share.mjs'
+import { androidGradle, androidVersion, iosProject } from './version.mjs'
 
 test.before(web)
+
+test('native upgrades keep the app ID, increase versionCode and are repeatable', () => {
+  const original = 'applicationId "dev.moneylog.app"\nversionCode 1\nversionName "0.2.0"'
+  const first = androidGradle(original, '0.3.0', '45')
+  assert.equal(first, 'applicationId "dev.moneylog.app"\nversionCode 100045\nversionName "0.3.0-build.45"')
+  assert.equal(androidGradle(first, '0.3.0', '45'), first)
+  const next = androidGradle(first, '0.3.1', '46')
+  assert.match(next, /versionCode 100046\nversionName "0\.3\.1-build\.46"/)
+  assert.deepEqual(androidVersion('0.3.0'), { name: '0.3.0', code: 100000 })
+  for (const run of ['-1', '1.1', 'a', '2100000000']) assert.throws(() => androidVersion('0.3.0', run))
+  assert.throws(() => androidGradle('versionCode 1', '0.3.0', '45'))
+  const ios = iosProject('MARKETING_VERSION = 1.0;\nMARKETING_VERSION = 0.2.0;', '0.3.0')
+  assert.equal(ios, 'MARKETING_VERSION = 0.3.0;\nMARKETING_VERSION = 0.3.0;')
+  assert.equal(iosProject(ios, '0.3.0'), ios)
+})
 test('packaged web client enables native mode and carries all required local assets', async () => {
   const client = await readFile('www/index.html', 'utf8')
   assert.match(client, /<html[^>]*data-mobile data-server>/)

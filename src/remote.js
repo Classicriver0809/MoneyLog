@@ -1,10 +1,9 @@
-// Shared mode retains the last server snapshot in memory. Only the HTTPS
-// server address is remembered on a phone. The demo has its own storage.
 const serverKey = 'moneylog.server.v1'
 let apiBase = '',
   bearer = '',
   signedIn = null,
   lastStamp = '',
+  syncId = '',
   writing = false,
   checking = false,
   revision = 0,
@@ -50,6 +49,10 @@ async function remoteRequest(path, body) {
 function clearAccount() {
   ++revision
   signedIn = null
+  device = null
+  syncId = cacheDay = cacheWarning = ''
+  outbox = []
+  lastSynced = 0
   bearer = lastStamp = ''
   unsent = null
   unavailable = false
@@ -65,18 +68,29 @@ function clearAccount() {
   closeSheet()
   $('toast').textContent = ''
 }
-function acceptSession(data) {
+async function acceptSession(data, password) {
   clearAccount()
   if (!data.user) return renderAuth(data.setup ? 'setup' : 'login')
   bearer = data.token || ''
+  if (!data.syncId || !data.offlineKey) return renderAuth('error', '请先将账本服务器升级到 0.3 或更高版本')
+  syncId = data.syncId
+  lastSynced = Date.now()
+  try {
+    device = await prepareDevice(data, password)
+    await cacheSnapshot(data, true)
+    outbox = await pendingRows()
+  } catch {
+    cacheWarning = '本机存储不可用，离线功能已暂停'
+  }
   signedIn = data.user
   installSnapshot(data)
+  if (outbox.length) void syncAccount(true)
 }
-function installSnapshot(data) {
-  if (!data.user || data.user.id !== signedIn?.id) return acceptSession(data)
+function installSnapshot(data, offline = false) {
+  if (!data.user || data.user.id !== signedIn?.id || data.syncId !== syncId) return sessionEnded()
   ++revision
   lastStamp = data.stamp
-  unavailable = false
+  unavailable = offline
   const old = allBooks[currentBook],
     masks = new Map(allBooks.map((b) => [b.id, b.mask]))
   if (old) masks.set(old.id, mask)
@@ -99,6 +113,7 @@ function installSnapshot(data) {
   if (!allBooks.length) {
     people = roles = merchants = projects = trash = logs = book = historyStack = []
     view = '首页'
+    if (offline) return showOfflineView()
     $('header').innerHTML = $('nav').innerHTML = ''
     main.innerHTML = stPage(
       stHead('我的账本', true) +
@@ -109,6 +124,7 @@ function installSnapshot(data) {
             stNav('logout', 'back', '退出登录'),
         ),
     )
+    paintSyncNotice()
     return
   }
   const prev = { month, filter, reportType, historyStack, calDate, trendDay }
@@ -134,57 +150,165 @@ async function bootRemote() {
   }
   renderAuth('loading')
   try {
-    acceptSession(await remoteRequest('/api/state'))
+    await acceptSession(await remoteRequest('/api/state'))
   } catch (err) {
-    renderAuth('error', err.message)
+    renderAuth((await hasOfflineCopy()) ? 'offline' : 'error', err.message)
   }
 }
 function sessionEnded() {
   clearAccount()
-  renderAuth('login', '登录状态已变化，请重新登录')
+  renderAuth('login', '请重新登录原账号，待同步记录会在登录后继续补传')
 }
 function showNetworkIssue() {
-  if (!unavailable) toast('同步暂停，当前显示上次更新的数据')
-  unavailable = true
-  if ($('syncState')) $('syncState').textContent = '同步暂停'
+  if (!signedIn) return
+  if (!unavailable) {
+    unavailable = true
+    // Drop long-term history, logs, budgets and trash when the live connection goes away.
+    const selected = currentBook
+    allBooks = recentBooks(allBooks)
+    currentBook = null
+    if (selected !== null) selectLedger(selected)
+    rpReset()
+    if (!form) closeSheet()
+    view = '首页'
+    filter = {}
+    historyStack = []
+    paint()
+    toast('已离线，显示最近 10 天的副本')
+  }
 }
 function editingNow() {
   return layer.innerHTML || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)
 }
+function sameAccount(data) {
+  if (data.syncId !== syncId || (data.user && data.user.id !== signedIn?.id))
+    throw Object.assign(Error('登录状态已变化'), { status: 401 })
+}
+async function persistUpdate(data) {
+  sameAccount(data)
+  lastSynced = Date.now()
+  await cacheSnapshot(data)
+}
+// Server snapshots are authoritative. The queue is displayed separately and
+// never included in an incremental version map or an aggregate.
+async function refreshData() {
+  const versions = unavailable ? {} : Object.fromEntries(allBooks.map((b) => [b.id, b.version]))
+  const data = await remoteRequest('/api/updates', { syncId, versions })
+  sameAccount(data)
+  const byId = new Map([...allBooks, ...data.books].map((b) => [b.id, b]))
+  data.books = data.ids.map((id) => byId.get(id))
+  return data
+}
+async function postPending(item) {
+  const account = device
+  try {
+    const result = await remoteRequest('/api/change', item.body)
+    sameAccount(result)
+    await persistUpdate(result)
+    await removePending(account, item.body.request)
+    return result
+  } catch (err) {
+    if (![400, 403, 409, 413, 422].includes(err.status)) throw err
+    item.error = err.message
+    await storePending(item, true)
+    return null
+  }
+}
 async function syncAccount(force = false) {
   if (checking || writing || !signedIn || document.hidden) return
-  checking = true
+  if (force) closeSheet()
   const start = revision
+  checking = true
+  let draining = false
   try {
-    const stamp = force ? null : (await remoteRequest('/api/stamp')).stamp
+    const day = date(new Date())
+    if (day !== today && !editingNow()) {
+      if (month === ym(today)) month = ym(day)
+      today = trendDay = calDate = day
+      if (currentBook !== null) paint()
+    }
+    if (device && cacheDay !== day) {
+      await cacheSnapshot({ books: allBooks, user: signedIn, syncId, stamp: lastStamp })
+      if (start !== revision || writing) return
+      if (unavailable && !editingNow()) paint()
+    }
+    if (!force && navigator.onLine === false) return showNetworkIssue()
+    const status = await remoteRequest('/api/stamp')
     if (start !== revision || writing) return
-    if (stamp === lastStamp && !unavailable) return
-    const actorChanged = stamp && !stamp.startsWith(signedIn.id + ':')
-    const removed =
-      stamp &&
-      currentBook !== null &&
-      !stamp
-        .slice(stamp.indexOf(':') + 1)
-        .split(',')
-        .some((item) => item.startsWith(allBooks[currentBook].id + '-'))
-    if (!force && !actorChanged && !removed && editingNow()) return
-    const data = await remoteRequest('/api/state')
-    if (start !== revision || writing) return
-    if (
-      !force &&
-      data.user?.id === signedIn.id &&
-      data.books.some((b) => b.id === allBooks[currentBook]?.id) &&
-      editingNow()
+    sameAccount(status)
+    const changed = status.stamp !== lastStamp
+    const removed = allBooks.some(
+      (b) =>
+        !status.stamp
+          .split(':')[1]
+          ?.split(',')
+          .some((s) => s.startsWith(b.id + '-')),
     )
-      return
+    if (!force && editingNow() && !removed) return
+    const queue = await pendingRows().catch(() => {
+      cacheWarning = '待同步记录读取失败，请检查本机存储'
+      return outbox
+    })
+    if (start !== revision || writing || (!force && editingNow() && !removed)) return
+    const different = JSON.stringify(outbox) !== JSON.stringify(queue)
+    outbox = queue
+    const work = queue.filter((item) => !item.error || force || changed || unavailable)
+    if (!force && !unavailable && !changed && !different && !work.length) return
+    let data = await refreshData()
+    if (start !== revision || writing || (!force && editingNow() && !removed)) return
+    writing = draining = true
+    await persistUpdate(data)
+    for (const item of work) {
+      const updated = await postPending(item)
+      if (updated) data = updated
+    }
     installSnapshot(data)
-    if (force) toast('已刷新账本')
+    if (force || work.length)
+      toast(outbox.length ? outbox.length + ' 笔待处理，请查看同步详情' : '账本已同步')
   } catch (err) {
     if (start !== revision) return
-    if (err.status === 401) sessionEnded()
-    else showNetworkIssue()
+    if (err.status === 401) return sessionEnded()
+    showNetworkIssue()
+    if (unavailable && !editingNow()) paint()
+    if (force) toast('暂时无法同步，请检查网络和服务器')
   } finally {
+    if (draining) writing = false
     checking = false
+  }
+}
+async function queueEntry(body, notice) {
+  const item = { body: { ...body, request: randomId(), append: true }, at: Date.now(), name: bookName }
+  try {
+    await storePending(item)
+  } catch {
+    return toast('本机保存失败，尚未提交。请检查存储空间并重试')
+  }
+  outbox.push(item)
+  if (unavailable || navigator.onLine === false) {
+    closeSheet()
+    showNetworkIssue()
+    paint()
+    toast('已保存在本机，联网后自动同步')
+    return
+  }
+  const saveButton = layer.querySelector('.trsave')
+  if (saveButton) saveButton.textContent = '同步中'
+  try {
+    const result = await postPending(item)
+    if (result) {
+      installSnapshot(result)
+      toast(notice)
+    } else {
+      closeSheet()
+      paint()
+      syncInfo()
+    }
+  } catch (err) {
+    if (err.status === 401) return sessionEnded()
+    closeSheet()
+    showNetworkIssue()
+    paint()
+    toast('服务器尚未确认，已保留在本机')
   }
 }
 async function sendChange(op, notice = '已保存') {
@@ -192,18 +316,16 @@ async function sendChange(op, notice = '已保存') {
   writing = true
   ++revision
   const b = allBooks[currentBook]
-  const body = { id: b?.id, version: b?.version, actor: signedIn.id, op }
-  const fingerprint = JSON.stringify(body)
-  if (unsent?.fingerprint !== fingerprint)
-    unsent = {
-      fingerprint,
-      request: Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
-        n.toString(16).padStart(2, '0'),
-      ).join(''),
-    }
+  const body = { id: b?.id, version: b?.version, actor: signedIn.id, syncId, op }
+  const append = op.type === 'save' && !op.entry.id && !op.entry.refId
   try {
+    if (append && device?.wrapper && !cacheWarning) return await queueEntry(body, notice)
+    if (unavailable || navigator.onLine === false) return toast('此操作需要连接账本服务器')
+    const fingerprint = JSON.stringify(body)
+    if (unsent?.fingerprint !== fingerprint) unsent = { fingerprint, request: randomId() }
     const data = await remoteRequest('/api/change', { ...body, request: unsent.request })
     unsent = null
+    await persistUpdate(data)
     installSnapshot(data)
     if (data.code) {
       stShow(
@@ -226,6 +348,8 @@ async function sendChange(op, notice = '已保存') {
     if (err.status === 403 || err.status === 409) {
       const fresh = await remoteRequest('/api/state').catch(() => null)
       if (fresh && fresh.stamp !== lastStamp) {
+        if (fresh.syncId !== syncId) return sessionEnded()
+        await persistUpdate(fresh)
         installSnapshot(fresh)
         return toast('账本已有变更，本次未写入。请核对后重试')
       }
@@ -248,34 +372,97 @@ async function signOut() {
   writing = true
   ++revision
   try {
+    outbox = await pendingRows()
+    if (outbox.length) {
+      closeSheet()
+      return syncInfo()
+    }
+    await forgetCopy(device)
     await remoteRequest('/api/logout', {})
     clearAccount()
     renderAuth('login')
   } catch (err) {
-    toast('退出未完成，请检查网络后重试')
+    if (device) {
+      const records = await deviceTransaction('readonly', (c) => c.get(device.id)).catch(() => null)
+      if (!records) {
+        clearAccount()
+        return renderAuth('login', '已清除本机副本，服务端退出未确认。联网后请重新登录并退出。')
+      }
+    }
+    closeSheet()
+    toast('退出未完成，请检查本机待同步记录和网络后重试')
   } finally {
     writing = false
   }
 }
 function accountSettings() {
-  return stList(
-    stHead('我的账号 · ' + esc(signedIn.username)) +
-      stNav('sync', 'swap', '刷新账本', unavailable ? '同步暂停，点击重试' : '自动同步已开启') +
-      stNav('joinBook', 'members', '使用邀请码加入账本') +
-      stNav('logout', 'back', '退出登录'),
+  return (
+    stList(
+      stHead('我的账号 · ' + esc(signedIn.username)) +
+        stNav(
+          'syncInfo',
+          'swap',
+          '同步与离线副本',
+          cacheWarning ||
+            (outbox.length
+              ? outbox.length + ' 笔待同步'
+              : device?.wrapper
+                ? '自动同步 · 本机保留近 10 天'
+                : '重新登录可启用离线解锁'),
+        ) +
+        stNav('joinBook', 'members', '使用邀请码加入账本') +
+        stNav('logout', 'back', '退出登录'),
+    ) + pwaInstallButton()
   )
 }
 function remoteAction(cmd) {
   if (writing || !signedIn) return
   const [k, v] = cmd.split(':'),
     index = Number(v)
+  if (k === 'discardAsk')
+    return ask(
+      '放弃补传？',
+      '仅删除这台设备的待同步副本。若服务器已经收到该笔流水，账本中的记录仍会保留。',
+      'discard:' + v,
+    )
+  if (k === 'discard') return discardPending(v)
+  if (k === 'syncInfo') return syncInfo()
+  if (k === 'sync') {
+    if (checking) return toast('正在同步，请稍候')
+    return syncAccount(true)
+  }
+  if (k === 'close') return closeSheet()
+  if (unavailable) {
+    if (k === 'lockOffline') {
+      clearAccount()
+      return renderAuth('offline')
+    }
+    if (k === 'offlineBooks')
+      return stShow(
+        '切换账本',
+        allBooks.map((b, i) => stNav('offlineSelect:' + i, 'book', esc(b.bookName))).join(''),
+      )
+    if (k === 'offlineSelect' && allBooks[index]) {
+      selectLedger(index)
+      closeSheet()
+      return paint()
+    }
+    if (
+      currentBook !== null &&
+      ['new', 'kind', 'cat', 'key', 'save', 'trToggle', 'trCats', 'trEdit', 'trTemplate', 'trCopy'].includes(
+        k,
+      )
+    )
+      return dispatch(cmd)
+    return toast('请联网后操作')
+  }
   switch (k) {
     case 'logout':
-      return ask('退出登录？', '下次打开需要重新登录。', 'logoutConfirm')
+      return outbox.length
+        ? syncInfo()
+        : ask('退出登录？', '将清除此账号的本机副本，下次打开需要重新登录。', 'logoutConfirm')
     case 'logoutConfirm':
       return signOut()
-    case 'sync':
-      return syncAccount(true)
     case 'joinBook':
       return stShow(
         '加入账本',
@@ -341,4 +528,7 @@ if (onlineMode) {
   setInterval(() => syncAccount(), 4000)
   document.addEventListener('visibilitychange', () => syncAccount())
   window.addEventListener('online', () => syncAccount())
+  window.addEventListener('offline', () => {
+    if (!writing && signedIn) showNetworkIssue()
+  })
 }

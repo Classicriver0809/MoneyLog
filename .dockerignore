@@ -12,3 +12,8 @@ src/**
 !src/*.css
 !src/*.js
 !src/*.svg
+!pwa/
+pwa/**
+!pwa/manifest.webmanifest
+!pwa/worker.js
+!pwa/*.png

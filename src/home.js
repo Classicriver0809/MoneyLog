@@ -1,5 +1,6 @@
 const nDays = (m) => new Date(+m.slice(0, 4), +m.slice(-2), 0).getDate()
 function paint() {
+  if (onlineMode && unavailable) return showOfflineView()
   const home = view === '首页',
     name =
       {
@@ -72,6 +73,7 @@ function paint() {
     功能手册: guide,
     ...settingsViews,
   }[view]()
+  if (onlineMode) paintSyncNotice()
 }
 function homePeriods() {
   const start = shift(today, -(dow(today) + 6) % 7),

@@ -1,6 +1,11 @@
 // Authentication never shares the local trial's state, forms or action router.
 function renderAuth(mode, message = '') {
   const copy = {
+    offline: [
+      '离线解锁',
+      '用上次登录的账号和密码查看这台设备上的近 10 天流水。解锁时不会发送密码。',
+      '解锁本机账本',
+    ],
     loading: ['正在连接账本', '请稍候…', ''],
     error: ['暂时无法连接', '请检查网络并确认账本服务已启动。', '重新连接'],
     server: ['连接你的服务器', '请使用账本管理员提供的 HTTPS 地址。', '连接服务器'],
@@ -48,7 +53,7 @@ function renderAuth(mode, message = '') {
   if (mode === 'setup') fields.push(field('bookName', '账本名称', '例如，生意账本', 14))
   if (mode === 'join') fields.push(field('code', '一次性邀请码', '粘贴管理员发来的邀请码', 256))
   if (creating) fields.push(field('name', '显示名称', '其他成员会看到这个名字', 10, 'nickname'))
-  if (creating || mode === 'login') {
+  if (creating || mode === 'login' || mode === 'offline') {
     fields.push(
       field('username', '账号', creating ? '3–32 位字母、数字或下划线' : '输入账号', 32, 'username'),
     )
@@ -68,6 +73,7 @@ function renderAuth(mode, message = '') {
   const changeMode = (key, label) =>
     '<button type="button" data-auth-mode="' + key + '" class="au-link">' + label + '</button>'
   const actions = []
+  if (mode === 'offline') actions.push(changeMode('reconnect', '重新连接服务器'))
   if (mode === 'login') actions.push(changeMode('join', '用邀请码加入'))
   if (mode === 'join') actions.push(changeMode('login', '已有账号，去登录'))
   if (mode !== 'loading') {
@@ -108,7 +114,9 @@ function renderAuth(mode, message = '') {
       : '<div class="au-progress" role="status" aria-label="正在连接"></div>') +
     '</form><div class="au-actions">' +
     actions.join('') +
-    '</div></div></section>'
+    '</div>' +
+    (mode === 'loading' ? '' : pwaInstallButton()) +
+    '</div></section>'
   main.scrollTop = 0
   const authForm = $('au-form')
   const value = (key) => authForm.elements.namedItem(key)
@@ -118,7 +126,9 @@ function renderAuth(mode, message = '') {
   if (mode === 'setup') value('bookName').value = '生意账本'
   main.querySelectorAll('[data-auth-mode]').forEach((button) => {
     button.onclick = () => {
-      if (!busy) renderAuth(button.dataset.authMode)
+      if (busy) return
+      if (button.dataset.authMode === 'reconnect') return bootRemote()
+      renderAuth(button.dataset.authMode)
     }
   })
   authForm.querySelectorAll('.au-visibility').forEach((button) => {
@@ -179,13 +189,16 @@ function renderAuth(mode, message = '') {
     submit.disabled = true
     submit.textContent = mode === 'server' || mode === 'error' ? '正在连接…' : '正在提交…'
     try {
+      if (mode === 'offline') return await unlockOffline(body)
       if (mode === 'server') await setServerBase(body.server)
       if (mode === 'server' || mode === 'error') await bootRemote()
       else {
         const result = await remoteRequest('/api/' + mode, body)
-        await acceptSession(result)
+        await acceptSession(result, body.password)
       }
     } catch (err) {
+      if (mode === 'login' && !err.status && (await hasOfflineCopy()))
+        return renderAuth('offline', '连接失败，请再次输入账号和密码解锁本机账本')
       if (authForm.isConnected) fail(err.message || '操作未完成，请重试。')
       else renderAuth('error', err.message)
     } finally {

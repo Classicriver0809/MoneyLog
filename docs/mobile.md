@@ -1,22 +1,36 @@
-# 在 GitHub 同时构建 Android 和 iOS
+# 在手机上使用 MoneyLog
 
-[MoneyLog mobile 工作流](https://github.com/Classicriver0809/MoneyLog/actions/workflows/mobile.yml) 会在推送到 `main` 或推送以 `v` 开头的标签后启动。也可在 GitHub 的 **Actions → MoneyLog mobile → Run workflow** 中选择分支并手动启动。两个任务并行运行，分别在 Linux 和 macOS 上构建。
-
-登录 GitHub，点开对应的运行记录，在 **Artifacts** 区域下载并解压所需文件。每次构建的产物保留 14 天。
-
-| 下载项 | 解压后的文件 | 用途 |
+| 设备 | 安装方法 | 如何更新 |
 | --- | --- | --- |
-| `MoneyLog-Android-debug` | `MoneyLog-debug.apk` | Android 7 及以上手机或模拟器试用，建议先更新系统 WebView |
-| `MoneyLog-iOS-simulator` | `MoneyLog-simulator.zip` | 再解压一次，得到供 Mac 上的 iOS 模拟器使用的 `App.app`，无法直接安装到 iPhone |
+| Android 原生应用 | [下载最新正式版 MoneyLog.apk](https://github.com/Classicriver0809/MoneyLog/releases/latest/download/MoneyLog.apk)，按系统提示安装 | 下载新版 APK 后直接打开，确认更新 |
+| Android 网页应用 | 用 Chrome 打开自己的 HTTPS 账本地址，点「添加到主屏幕」或「安装应用」 | 家里服务器升级后，联网关闭并重新打开网页应用 |
+| iPhone / iPad 网页应用 | 用 Safari 打开账本，点「分享」→「添加到主屏幕」，如有「作为网页 App 打开」请开启 | 同上，无需 Apple 开发者签名 |
 
-**Android** 请确认来源是自己的仓库和预期提交。GitHub 每次构建使用的调试签名可能不同。若系统提示签名不匹配，先导出需要保留的本地数据，再卸载旧版并安装新版。卸载会清除设备上的本地数据。
+安卓安装包支持 Android 7 及以上，建议更新系统 WebView。首次请联网从桌面图标打开并登录。网页应用和 APK 的本地存储相互独立，切换前请先确认待同步的流水已上传到服务器。
 
-**iOS** 请在装有 Xcode 的 Mac 上启动一个 iOS 15 或更高版本的模拟器，在解压出的 `App.app` 所在目录运行以下命令。
+**从旧调试版切换**时，如果提示签名冲突，先确认手机数据已同步到服务器，并导出需要保留的本地记录，再卸载旧版，安装正式版。卸载会删除应用本地数据。以后使用同一发布证书的新版可直接覆盖升级。
 
-```sh
-xcrun simctl install booted ./App.app
-xcrun simctl launch booted dev.moneylog.app
-```
+## GitHub 自动发布
+
+[MoneyLog mobile 工作流](https://github.com/Classicriver0809/MoneyLog/actions/workflows/mobile.yml) 在推送到 `main` 后并行构建 Android、iOS 模拟器并检查 Web 和 Docker 服务。也可在 **Actions → MoneyLog mobile → Run workflow** 中手动运行。只有 `main` 分支通过全部检查后才会执行签名和发布。
+
+- [GitHub Releases](https://github.com/Classicriver0809/MoneyLog/releases) 保留各个正式版本，工作流不会清理历史发布。每个发布包含 `MoneyLog.apk`、同一文件的带版本号副本和 `SHA256SUMS` 校验文件。选择一个 APK 即可。私有仓库需要使用有权限的 GitHub 账号登录下载。
+- `dev.moneylog.app` 是固定的 Android 应用 ID。每次构建使用 `100000 + GITHUB_RUN_NUMBER` 作为 `versionCode`，版本名和标签带构建序号，例如 `v0.3.0-build.42`。已发布的提交、落后于主分支的构建和低版本重跑会跳过发布。迁移仓库或重建工作流时请确认版本序号仍递增。
+- **Actions → Artifacts** 里的 Android 中间文件仅保留 7 天，iOS 模拟器包保留 14 天。模拟器包只供 Mac 上的 iOS 模拟器运行，无法直接安装到 iPhone。
+
+### 签名配置
+
+维护者在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中配置以下三项。保留原有签名密钥，避免在发布新版时重新生成。
+
+| 类型 | 名称 | 内容 |
+| --- | --- | --- |
+| Secret | `MONEYLOG_KEYSTORE_BASE64` | PKCS#12 密钥库的 Base64 编码，私钥别名为 `moneylog` |
+| Secret | `MONEYLOG_KEYSTORE_PASSWORD` | 同时用于密钥库和私钥的密码 |
+| Variable | `MONEYLOG_CERT_SHA256` | 签名证书的 SHA-256 指纹，64 位小写十六进制，不带冒号 |
+
+签名任务在新的运行环境中检查包名、递增版本号和 APK 对齐，只有签名步骤读取密钥。签名后用 `apksigner` 验证签名和证书指纹。发布任务再次核对 APK 文件的 SHA-256，只有该任务需要写入仓库。可在本地使用 Android SDK 的 `apksigner verify --print-certs MoneyLog.apk` 核对证书指纹。
+
+请在仓库外独立备份密钥库及密码，限制能修改工作流的人员。丢失签名密钥会影响后续覆盖升级。不要将密钥、密码、真实账本或数据库提交到仓库。
 
 ## 首次使用
 
@@ -24,7 +38,7 @@ xcrun simctl launch booted dev.moneylog.app
 - 使用多人账本时，先按 [项目说明](../README.md) 在本机启动 MoneyLog 服务。首次创建管理员须先留空 `PUBLIC_ORIGIN`，在电脑本机的浏览器中完成。只有本机 HTTP 服务时，也可直接在该浏览器试用。
 - 准备好设备可访问且信任证书的 HTTPS 反向代理后，设置 `PUBLIC_ORIGIN=https://money.example.com` 并重启服务。请换成自己的域名，不要带末尾斜杠。在手机上填同一个 HTTPS 根地址，不能附带路径、查询参数、账号或密码。手机上的 `127.0.0.1` 指向手机自身。
 - 反向代理须保留公开域名对应的 `Host` 请求头，转发 API 的 `OPTIONS` 请求以及 `Origin`、`X-MoneyLog` 和 `Authorization` 请求头，保留服务端的跨域响应头。原生客户端的来源为 Android 的 `https://localhost` 和 iOS 的 `capacitor://localhost`。
-- 安装包内置前端资源，未包含私有服务器地址、账号或账本。多人模式使用内存中的会话凭据，应用进程退出后需要重新登录。仅连接自己信任的服务器。
+- 安装包内置前端资源，未包含私有服务器地址、账号或账本。仅连接自己信任的服务器。
 - 导出 CSV 会打开系统分享面板，可选择保存到文件或分享给指定对象。临时副本存放在应用缓存中，应用下次启动时尝试清理超过 24 小时的副本。另行保存或分享的文件由接收方管理。
 
 ## 本地复现构建
@@ -46,7 +60,7 @@ npm run android
 (cd android && bash gradlew :app:assembleDebug)
 ```
 
-输出文件为 `android/app/build/outputs/apk/debug/app-debug.apk`。
+输出的本地调试包为 `android/app/build/outputs/apk/debug/app-debug.apk`，使用不同的签名，建议在模拟器上测试。运行 `:app:assembleRelease` 会生成未签名的发布包，供后续签名。手机日常使用请下载 GitHub Releases 中的正式版。
 
 ### iOS 模拟器
 
@@ -59,12 +73,16 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
   -derivedDataPath "$PWD/build" CODE_SIGNING_ALLOWED=NO build
 ```
 
-输出目录为 `build/Build/Products/Debug-iphonesimulator/App.app`。
+输出目录为 `build/Build/Products/Debug-iphonesimulator/App.app`。也可从 GitHub Actions 下载 `MoneyLog-iOS-simulator-*`，解压其中的 `MoneyLog-simulator.zip` 得到 `App.app`。在 Mac 上启动 iOS 15 或更高版本的模拟器，在 `App.app` 所在目录运行以下命令。
+
+```sh
+xcrun simctl install booted ./App.app
+xcrun simctl launch booted dev.moneylog.app
+```
 
 前端代码改动后，重新运行 `npm run android` 或 `npm run ios` 以同步资源，再执行对应平台的编译命令。`www`、`android`、`ios` 和 `build` 均是生成目录。需要长期保留的配置应写入 `capacitor.config.json` 或 `scripts` 中。
 
 ## 真机签名与正式分发
 
 - 在自己的 iPhone 上调试，可在运行 `npm run ios` 后用 Xcode 打开 `ios/App/App.xcodeproj`，为 App 选择自己的开发团队、可用的唯一 Bundle ID 和已连接的手机，启用自动签名并运行。免费个人团队的安装期限和功能有额外限制。
-- TestFlight 或 App Store 分发需要 Apple Developer Program、签名和描述文件、App Store Connect 配置及隐私声明。Android 持续升级或商店发布需要固定的发布签名和递增的版本号。当前工作流仅生成测试包，不会发布到应用商店。
-- 不要将证书、密钥、签名密码、真实账本或数据库提交到仓库。将来需要自动签名时，通过受保护的 GitHub Actions 环境和 Secrets 单独配置。
+- TestFlight 或 App Store 分发需要 Apple Developer Program、签名和描述文件、App Store Connect 配置及隐私声明。当前工作流不会发布到应用商店。

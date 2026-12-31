@@ -1,9 +1,16 @@
 import { createServer } from 'node:http'
-import { readFile } from 'node:fs/promises'
+import { publicFiles } from './shell.mjs'
 import { openStore } from './store.mjs'
 
 const mobileOrigins = ['capacitor://localhost', 'https://localhost']
-const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' }
+const mime = {
+  html: 'text/html',
+  js: 'text/javascript',
+  css: 'text/css',
+  svg: 'image/svg+xml',
+  png: 'image/png',
+  webmanifest: 'application/manifest+json',
+}
 function fail(status, message) {
   throw Object.assign(new Error(message), { status })
 }
@@ -28,6 +35,7 @@ async function parseBody(req) {
 export function service({ dir, publicOrigin = process.env.PUBLIC_ORIGIN || '' }) {
   if (publicOrigin && (new URL(publicOrigin).origin !== publicOrigin || !publicOrigin.startsWith('https://')))
     throw new Error('PUBLIC_ORIGIN 必须为 HTTPS 根地址，不含末尾斜杠')
+  const files = publicFiles()
   const store = openStore(dir)
   const rate = new Map()
   let inflight = 0
@@ -55,24 +63,13 @@ export function service({ dir, publicOrigin = process.env.PUBLIC_ORIGIN || '' })
         fail(403, '请使用本机地址或配置的域名')
       if (path === '/health') return json({ ok: true })
       if (!path.startsWith('/api/')) {
-        const file = ['/', '/demo', '/index.html'].includes(path) ? 'index.html' : path.slice(1)
-        if (
-          !['GET', 'HEAD'].includes(req.method) ||
-          !/^(?:index\.html|src\/[a-z]+\.(?:css|js|svg))$/.test(file)
-        )
-          fail(404, '页面不存在')
-        let content
-        try {
-          content = await readFile(new URL('../' + file, import.meta.url))
-        } catch {
-          fail(404, '页面不存在')
-        }
-        if (file === 'index.html' && path !== '/demo')
-          content = content
-            .toString()
-            .replace('<html lang="zh-CN">', '<html lang="zh-CN" data-server>')
-            .replace("connect-src 'none'", "connect-src 'self'")
-        res.writeHead(200, { 'Content-Type': mime[file.split('.').pop()] + '; charset=utf-8' })
+        const content = files.get(path)
+        if (!['GET', 'HEAD'].includes(req.method) || content === undefined) fail(404, '页面不存在')
+        const type = mime[path.split('.').pop()] || mime.html
+        res.writeHead(200, {
+          'Content-Type': type + (type === mime.png ? '' : '; charset=utf-8'),
+          'Cache-Control': 'no-store, no-transform',
+        })
         res.end(req.method === 'HEAD' ? undefined : content)
         return
       }
@@ -95,7 +92,7 @@ export function service({ dir, publicOrigin = process.env.PUBLIC_ORIGIN || '' })
         : req.headers.cookie?.match(/(?:^|;\s*)ml_session=([A-Za-z0-9_-]{43})(?:;|$)/)?.[1]
       const state = (token, extra = {}) => {
         const u = store.session(token)
-        return { ...store.snapshot(u), stamp: u ? store.stamp(u) : '', ...extra }
+        return { stamp: '', ...store.snapshot(u), ...extra }
       }
       const setKey = (value) => {
         if (!mobile)
@@ -112,7 +109,7 @@ export function service({ dir, publicOrigin = process.env.PUBLIC_ORIGIN || '' })
       if (req.method === 'GET' && path === '/api/stamp') {
         const u = store.session(key)
         if (!u) fail(401, '请重新登录')
-        return json({ stamp: store.stamp(u) })
+        return json({ stamp: store.stamp(u), syncId: store.syncId(u) })
       }
       if (req.method !== 'POST') fail(405, '不支持的请求')
       const body = await parseBody(req)
@@ -139,6 +136,7 @@ export function service({ dir, publicOrigin = process.env.PUBLIC_ORIGIN || '' })
       const user = store.session(key)
       if (!user) fail(401, '登录已过期，请重新登录')
       if (body.actor != null && body.actor !== user.id) fail(401, '当前登录账号已变化，请重新登录')
+      if (path === '/api/updates') return json(store.updates(user, body))
       if (path === '/api/change') return json(state(key, store.change(user, body)))
       fail(404, '操作不存在')
     } catch (e) {

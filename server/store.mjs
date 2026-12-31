@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { join as joinPath } from 'node:path'
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { createLedger, applyOperation } from './ledger.mjs'
 
@@ -29,6 +29,29 @@ function credentials({ username, password }) {
   )
   return username.toLowerCase()
 }
+function appendDigest(op) {
+  const entry = op.entry
+  ensure(
+    op.type === 'save' &&
+      Object.keys(op).length === 2 &&
+      entry &&
+      typeof entry === 'object' &&
+      !Array.isArray(entry) &&
+      !Object.hasOwn(entry, 'id') &&
+      !Object.hasOwn(entry, 'refId') &&
+      Object.values(entry).every((value) => typeof value === 'number' || typeof value === 'string'),
+    400,
+    '离线补传仅支持新增非退款流水',
+  )
+  // A retry may serialize the same fields in a different order.
+  return hash(
+    JSON.stringify(
+      Object.keys(entry)
+        .sort()
+        .map((key) => [key, entry[key]]),
+    ),
+  )
+}
 export function openStore(dir) {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(joinPath(dir, 'moneylog.sqlite'))
@@ -38,7 +61,11 @@ export function openStore(dir) {
  CREATE TABLE IF NOT EXISTS ledgers(id INTEGER PRIMARY KEY,version INTEGER NOT NULL DEFAULT 1,data TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS members(ledger INTEGER REFERENCES ledgers(id), user INTEGER REFERENCES users(id), position INTEGER, role TEXT NOT NULL, enabled INTEGER DEFAULT 1, PRIMARY KEY(ledger,user), UNIQUE(ledger,position));
  CREATE TABLE IF NOT EXISTS invites(digest TEXT PRIMARY KEY,ledger INTEGER REFERENCES ledgers(id),role TEXT,expires INTEGER,creator INTEGER REFERENCES users(id));
- CREATE TABLE IF NOT EXISTS receipts(ledger INTEGER,user INTEGER,request TEXT,at INTEGER,PRIMARY KEY(ledger,user,request));`)
+ CREATE TABLE IF NOT EXISTS receipts(ledger INTEGER,user INTEGER,request TEXT,at INTEGER,PRIMARY KEY(ledger,user,request));
+ CREATE INDEX IF NOT EXISTS receipts_by_user ON receipts(user,request);
+ CREATE TABLE IF NOT EXISTS sync_instance(id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
+ INSERT OR IGNORE INTO sync_instance VALUES(1,hex(randomblob(32)));
+ CREATE TABLE IF NOT EXISTS append_receipts(user INTEGER NOT NULL REFERENCES users(id),request TEXT NOT NULL,ledger INTEGER NOT NULL REFERENCES ledgers(id),digest TEXT NOT NULL,PRIMARY KEY(user,request));`)
   const one = (sql, ...args) => db.prepare(sql).get(...args)
   const all = (sql, ...args) => db.prepare(sql).all(...args)
   const run = (sql, ...args) => db.prepare(sql).run(...args)
@@ -54,6 +81,14 @@ export function openStore(dir) {
     }
   }
   const first = () => !one('SELECT id FROM users LIMIT 1')
+  const instance = one('SELECT value FROM sync_instance WHERE id=1').value
+  function syncId(user) {
+    const { salt } = one('SELECT salt FROM users WHERE id=?', user.id)
+    return hash('moneylog.sync.v1:' + instance + ':' + user.id + ':' + salt)
+  }
+  function checkSyncId(user, value) {
+    ensure(value === syncId(user), 401, '登录账号或服务端已变化，请重新登录')
+  }
   function session(key) {
     return key
       ? one(
@@ -163,34 +198,87 @@ export function openStore(dir) {
       return { key: issue(id), selected }
     })
   }
-  function snapshot(user) {
-    if (!user) return { setup: first(), user: null }
-    const ids = all('SELECT ledger FROM members WHERE user=? AND enabled=1 ORDER BY ledger', user.id)
-    return {
-      user,
-      books: ids.map(({ ledger }) => {
-        const b = read(ledger, user.id)
-        if (b.roles[b.active] !== '管理员') b.trash = []
-        return b
-      }),
-    }
-  }
-  function stamp(user) {
-    return (
-      user.id +
-      ':' +
-      all(
-        'SELECT ledger,version FROM members JOIN ledgers ON ledger=ledgers.id WHERE user=? AND enabled=1 ORDER BY ledger',
-        user.id,
-      )
-        .map((r) => r.ledger + '-' + r.version)
-        .join(',')
+  function visible(user) {
+    return all(
+      'SELECT ledger,version FROM members JOIN ledgers ON ledger=ledgers.id WHERE user=? AND enabled=1 ORDER BY ledger',
+      user.id,
     )
   }
-  function change(user, { id, version, op, request }) {
+  function booksFor(user, rows) {
+    return rows.map(({ ledger }) => {
+      const b = read(ledger, user.id)
+      if (b.roles[b.active] !== '管理员') b.trash = []
+      return b
+    })
+  }
+  function stamp(user, rows = visible(user)) {
+    return user.id + ':' + rows.map((r) => r.ledger + '-' + r.version).join(',')
+  }
+  function snapshot(user) {
+    if (!user) return { setup: first(), user: null }
+    const rows = visible(user)
+    const id = syncId(user)
+    // Only authenticated full snapshots may unlock the local, per-account cache.
+    const offlineKey = createHmac('sha256', instance).update('moneylog.offline.v1:' + id).digest('hex')
+    return { user, syncId: id, offlineKey, stamp: stamp(user, rows), books: booksFor(user, rows) }
+  }
+  function updates(user, { syncId: expected, versions }) {
+    checkSyncId(user, expected)
+    ensure(
+      versions &&
+        typeof versions === 'object' &&
+        !Array.isArray(versions) &&
+        Object.entries(versions).every(
+          ([id, v]) =>
+            /^[1-9]\d*$/.test(id) && Number.isSafeInteger(+id) && Number.isSafeInteger(v) && v >= 0,
+        ),
+      400,
+      '账本版本信息无效',
+    )
+    const rows = visible(user)
+    const changed = rows.filter(({ ledger, version }) => versions[ledger] !== version)
+    return {
+      user,
+      syncId: expected,
+      stamp: stamp(user, rows),
+      ids: rows.map(({ ledger }) => ledger),
+      books: booksFor(user, changed),
+    }
+  }
+  function change(user, { id, version, op, request, actor, syncId: expected, append = false }) {
     return atomic(() => {
       ensure(typeof request === 'string' && /^[a-z0-9-]{16,64}$/i.test(request), 400, '缺少操作编号')
       ensure(op && typeof op.type === 'string', 400, '请提供账本操作')
+      ensure(typeof append === 'boolean', 400, '补传标记无效')
+      if (append || expected !== undefined) checkSyncId(user, expected)
+      if (append || actor !== undefined) ensure(actor === user.id, 401, '当前登录账号已变化，请重新登录')
+      const previous = one(
+        'SELECT ledger,digest FROM append_receipts WHERE user=? AND request=?',
+        user.id,
+        request,
+      )
+      const reused = '操作编号已用于其他内容，请核对流水'
+      if (append) {
+        const digest = appendDigest(op)
+        const b = read(id, user.id)
+        ensure(
+          Number.isSafeInteger(version) && version > 0 && version <= b.version,
+          409,
+          '账本版本无效，请重新同步',
+        )
+        if (previous) {
+          ensure(previous.ledger === id && previous.digest === digest, 409, reused)
+          return {}
+        }
+        ensure(!one('SELECT 1 FROM receipts WHERE user=? AND request=?', user.id, request), 409, reused)
+        // Validate against current membership, ownership and locks even after a long offline period.
+        applyOperation(b, b.active, op)
+        write(b)
+        // Keep this receipt for the lifetime of the ledger, independent of login/session cleanup.
+        run('INSERT INTO append_receipts VALUES(?,?,?,?)', user.id, request, id, digest)
+        return {}
+      }
+      ensure(!previous, 409, reused)
       if (op.type === 'create' || op.type === 'join') {
         const seen = one('SELECT ledger FROM receipts WHERE user=? AND request=?', user.id, request)
         if (seen) return { selected: seen.ledger }
@@ -253,6 +341,8 @@ export function openStore(dir) {
     session,
     authenticate,
     snapshot,
+    syncId,
+    updates,
     stamp,
     change,
     logout: (key) => run('DELETE FROM sessions WHERE digest=?', hash(key || '')),

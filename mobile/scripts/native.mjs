@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { icons } from './icons.mjs'
 import { web } from './web.mjs'
+import { androidGradle, iosProject } from './version.mjs'
 
 const target = process.argv[2]
 if (!['android', 'ios'].includes(target)) throw new Error('Expected android or ios')
@@ -27,7 +28,8 @@ if (target === 'android') {
     'android:allowBackup="true"',
     'android:allowBackup="false" android:usesCleartextTraffic="false"',
   )
-  patch('android/app/build.gradle', 'versionName "1.0"', 'versionName "' + version + '"')
+  const gradle = 'android/app/build.gradle'
+  writeFileSync(gradle, androidGradle(readFileSync(gradle, 'utf8'), version, process.env.GITHUB_RUN_NUMBER))
   patch('android/app/src/main/res/values/ic_launcher_background.xml', '#FFFFFF', '#123F48')
   writeFileSync(
     'android/app/src/main/res/xml/file_paths.xml',
@@ -44,10 +46,7 @@ if (target === 'android') {
     '<key>CFBundleDisplayName</key>',
     '<key>NSLocalNetworkUsageDescription</key>\n\t<string>连接你指定的局域网账本服务器，用于多人记账和同步。</string>\n\t<key>CFBundleDisplayName</key>',
   )
-  patch(
-    'ios/App/App.xcodeproj/project.pbxproj',
-    'MARKETING_VERSION = 1.0;',
-    'MARKETING_VERSION = ' + version + ';',
-  )
+  const project = 'ios/App/App.xcodeproj/project.pbxproj'
+  writeFileSync(project, iosProject(readFileSync(project, 'utf8'), version))
 }
 icons(target)
