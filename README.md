@@ -52,7 +52,7 @@ npm start
 
 1. 先在家里服务器本机创建管理员，再配置 `PUBLIC_ORIGIN=https://你的域名` 并重启。若 cloudflared 在同一宿主机，隧道指向 `http://127.0.0.1:8190`。保留公开域名的 Host 和 API 请求头，关闭缓存和内容改写。详见 [Cloudflare Tunnel 与 PWA 安装](docs/pwa.md)。
 2. iPhone 用 Safari 打开自己的 HTTPS 地址，点「分享 → 添加到主屏幕」。安卓 Chrome 可以添加到主屏幕，也可以安装 [MoneyLog.apk](https://github.com/Classicriver0809/MoneyLog/releases/latest/download/MoneyLog.apk) 并填写同一地址。**安装后从图标进入，联网登录一次。** 升级前请先更新家里服务器至 0.3，再升级客户端。旧网页会话可退出后重新登录以开启离线解锁。
-3. 每次推送至 `main`，GitHub Actions 构建安卓正式包和 iOS 模拟器应用，测试 Web 和 Docker。通过校验后用固定证书签名，发布 APK 和校验文件到 [GitHub Releases](https://github.com/Classicriver0809/MoneyLog/releases)。历史版本保留。旧调试版如遇签名冲突，请确认同步并导出本地试记后再卸载。后续正式版可覆盖升级。iOS 模拟器包保留 14 天，供 Mac 上的 Xcode 使用。详见 [手机安装与签名](docs/mobile.md)。
+3. 每次推送至 `main`，GitHub Actions 构建安卓正式包和 iOS 模拟器应用，测试 Web 和 Docker。安卓与 Web、Docker 测试通过后用固定证书签名，发布 APK 和校验文件到 [GitHub Releases](https://github.com/Classicriver0809/MoneyLog/releases)。历史版本保留。旧调试版如遇签名冲突，请确认同步并导出本地试记后再卸载。后续正式版可覆盖升级。iOS 模拟器包保留 14 天，供 Mac 上的 Xcode 使用。详见 [手机安装与签名](docs/mobile.md)。
 
 ### 同步与离线记账
 

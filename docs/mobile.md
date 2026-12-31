@@ -12,7 +12,7 @@
 
 ## GitHub 自动发布
 
-[MoneyLog mobile 工作流](https://github.com/Classicriver0809/MoneyLog/actions/workflows/mobile.yml) 在推送到 `main` 后并行构建 Android、iOS 模拟器并检查 Web 和 Docker 服务。也可在 **Actions → MoneyLog mobile → Run workflow** 中手动运行。只有 `main` 分支通过全部检查后才会执行签名和发布。
+[MoneyLog mobile 工作流](https://github.com/Classicriver0809/MoneyLog/actions/workflows/mobile.yml) 在推送到 `main` 后并行构建 Android、iOS 模拟器并检查 Web 和 Docker 服务。也可在 **Actions → MoneyLog mobile → Run workflow** 中手动运行。只有 `main` 分支通过 Android、Web 和 Docker 检查后才会执行签名和发布。iOS 模拟器单独构建，等待 Mac 构建机不影响 APK 发布。
 
 - [GitHub Releases](https://github.com/Classicriver0809/MoneyLog/releases) 保留各个正式版本，工作流不会清理历史发布。每个发布包含 `MoneyLog.apk`、同一文件的带版本号副本和 `SHA256SUMS` 校验文件。选择一个 APK 即可。私有仓库需要使用有权限的 GitHub 账号登录下载。
 - `dev.moneylog.app` 是固定的 Android 应用 ID。每次构建使用 `100000 + GITHUB_RUN_NUMBER` 作为 `versionCode`，版本名和标签带构建序号，例如 `v0.3.0-build.42`。已发布的提交、落后于主分支的构建和低版本重跑会跳过发布。迁移仓库或重建工作流时请确认版本序号仍递增。

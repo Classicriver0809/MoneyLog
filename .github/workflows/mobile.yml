@@ -8,10 +8,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: mobile-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   android:
     name: Android · Release APK
@@ -136,7 +132,7 @@ jobs:
 
   sign:
     name: Android · Sign and verify
-    needs: [android, ios, service]
+    needs: [android, service]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -191,9 +187,19 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$EXPECTED_CERT" =~ ^[0-9a-f]{64}$ ]] || { echo 'Invalid MONEYLOG_CERT_SHA256'; exit 1; }
-          "$APKSIGNER" verify --print-certs MoneyLog.apk > certs.txt
-          actual=$(sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' certs.txt)
-          [[ "$actual" == "$EXPECTED_CERT" ]] || { echo 'Unexpected signing certificate'; exit 1; }
+          # Fingerprint the verified DER certificate, independent of apksigner's
+          # human-readable labels and repeated output across signature schemes.
+          "$APKSIGNER" verify --verbose --print-certs-pem MoneyLog.apk > certs.txt
+          python3 - <<'PYTHON'
+          import base64, hashlib, os, re
+          from pathlib import Path
+          certs = re.findall(r'-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----',
+                             Path('certs.txt').read_text(), re.S)
+          digests = {hashlib.sha256(base64.b64decode(cert)).hexdigest() for cert in certs}
+          print('Verified APK certificate SHA-256:', sorted(digests))
+          if digests != {os.environ['EXPECTED_CERT']}:
+              raise SystemExit('Unexpected signing certificate')
+          PYTHON
           echo "checksum=$(sha256sum MoneyLog.apk | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -205,6 +211,9 @@ jobs:
   publish:
     name: Android · GitHub Release
     needs: sign
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
