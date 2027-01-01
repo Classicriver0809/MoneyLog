@@ -57,6 +57,7 @@ function paint() {
     首页: homepage,
     流水: flows,
     报表: report,
+    利润分成: profitSharing.page,
     成员: members,
     设置: settings,
     账户: accounts,

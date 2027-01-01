@@ -326,6 +326,33 @@ test('CSV 下载保留中文、金额、逗号与双引号，文本按原义导�
   assert.match(field('toast').textContent, /没有/)
 })
 
+test('利润分成 CSV 以所选账本权限为准，金额、份数与应收应缴可复核', async () => {
+  const { downloads, read, field } = ledger()
+  const exportProfit = (role, ratio = 1.5) => read(`rpProfitDownload(
+    { bookName: '分店', roles: ['管理员', '${role}'], active: 1 }, '2024-03', 'manual', 'remainder',
+    ProfitCore.calculate(
+      [{ name: '=样本,"甲"', income: 1100, expense: 200 }],
+      [{ name: '店员甲', income: 2100, expense: 100, ratio: ${ratio / 3} },
+       { name: '店员乙', expense: 100, ratio: ${ratio} }], 'remainder')
+  )`)
+  assert.equal(read('stIsAdmin()'), true)
+  exportProfit('成员')
+  exportProfit('合伙人')
+  assert.match(field('toast').textContent, /所选账本/)
+  exportProfit('管理员', 0)
+  assert.match(field('toast').textContent, /比例/)
+  assert.equal(downloads.length, 0)
+  read("roles[active] = '成员'")
+  exportProfit('财务')
+  assert.equal(downloads.length, 1)
+  assert.equal(downloads[0].name, '分店-利润分成-2024-03-手动录入.csv')
+  const csv = await downloads[0].blob.text()
+  assert.ok(csv.includes(`"'=样本,""甲""",11.00,2.00,9.00`))
+  assert.ok(csv.includes('"店员甲",21.00,1.00,20.00,0.00,20.00,0.5,7.00,0.00,-13.00'))
+  assert.ok(csv.includes('"店员乙",0.00,1.00,-1.00,1.00,0.00,1.5,21.00,0.00,22.00'))
+  assert.ok(csv.endsWith('"参与人合计",21.00,2.00,19.00,1.00,20.00,2,28.00,0.00,9.00'))
+})
+
 test('成员可见他人流水，仅能更改本人流水。合伙人只读，财务可维护流水', () => {
   const { act, field, add, read } = ledger()
   const original = add('25')

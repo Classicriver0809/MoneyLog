@@ -1,3 +1,23 @@
+.au-startup {
+  margin: 18vh auto 0;
+  max-width: 340px;
+  padding: 12px;
+  text-align: center;
+}
+.au-startup p {
+  margin: 12px auto 18px;
+  color: #586561;
+}
+.au-startup a,
+.au-startup button {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  background: #155a57;
+  color: white;
+  border-radius: 8px;
+  text-decoration: none;
+}
 #app main:has(.au-page) {
   background: white;
   padding: 0;

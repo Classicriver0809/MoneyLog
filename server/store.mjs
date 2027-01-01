@@ -128,6 +128,7 @@ export function openStore(dir) {
     ensure(row, 403, '你没有此账本的访问权限')
     const members = roster(id)
     return {
+      profitShares: [],
       ...JSON.parse(row.data),
       id,
       version: row.version,
@@ -287,6 +288,8 @@ export function openStore(dir) {
         return { selected }
       }
       const b = read(id, user.id)
+      if (op.type === 'shareProfit' || op.type === 'unshareProfit')
+        ensure(!one('SELECT 1 FROM receipts WHERE user=? AND request=? AND ledger<>?', user.id, request, id), 409, reused)
       if (one('SELECT 1 FROM receipts WHERE ledger=? AND user=? AND request=?', id, user.id, request))
         return {}
       ensure(b.version === version, 409, '账本已有更新，本次修改未提交，请核对最新数据再操作。')

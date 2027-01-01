@@ -128,7 +128,7 @@ function renderAuth(mode, message = '') {
   main.querySelectorAll('[data-auth-mode]').forEach((button) => {
     button.onclick = () => {
       if (busy) return
-      if (button.dataset.authMode === 'reconnect') return bootRemote()
+      if (button.dataset.authMode === 'reconnect') return bootRemote(15000)
       renderAuth(button.dataset.authMode)
     }
   })
@@ -192,10 +192,14 @@ function renderAuth(mode, message = '') {
     try {
       if (mode === 'offline') return await unlockOffline(body)
       if (mode === 'server') await setServerBase(body.server)
-      if (mode === 'server' || mode === 'error') await bootRemote()
+      if (mode === 'server' || mode === 'error') await bootRemote(15000)
       else {
         const result = await remoteRequest('/api/' + mode, body)
-        await acceptSession(result, body.password)
+        try {
+          await acceptSession(result, body.password)
+        } catch (err) {
+          startupFailed(err)
+        }
       }
     } catch (err) {
       if (mode === 'login' && !err.status && (await hasOfflineCopy()))

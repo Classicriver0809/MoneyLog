@@ -18,6 +18,7 @@ let rpBType = 0,
   rpLastBook = -1,
   rpEx = {}
 function rpReset() {
+  profitSharing.reset()
   rpBudgets.clear()
   rpLastBook = -1
   rpBType = 0
@@ -132,6 +133,10 @@ function report() {
     '<div class="rp">' +
     tabs(['分类支出', '分类收入'], t, 'rp-type') +
     rpMonth() +
+    btn('go:利润分成', badge('members', 2, 18) +
+      '<b>利润分成</b><span class="grow end">' +
+      (allBooks[currentBook].profitShares?.some((s) => s.period === month) ? '有共享结算单' : '按成员汇总') +
+      '</span>' + icon('right', 15), 'ps-entry') +
     '<section class="rp-card"><div class="between"><div><small>总' +
     types[t] +
     '（元）</small><div class="rp-number rp-color' +
@@ -394,14 +399,18 @@ function rpRows(f) {
   }
   return data
 }
-function rpEncode(rows) {
+function rpEncode(rows, amountColumns = [4]) {
   return (
     '\ufeff' +
     rows
       .map((r) =>
         r
           .map((v, i) => {
-            if (typeof v === 'number') return i === 4 ? (v / 100).toFixed(2) : String(v)
+            if (typeof v === 'number') {
+              if (!amountColumns.includes(i)) return String(v)
+              const digits = String(Math.abs(v)).padStart(3, '0')
+              return (v < 0 ? '-' : '') + digits.slice(0, -2) + '.' + digits.slice(-2)
+            }
             let s = String(v ?? '')
             if (/^\s*[=+@\-]/.test(s)) s = "'" + s
             return '"' + s.replaceAll('"', '""') + '"'
@@ -415,13 +424,42 @@ function rpDownload() {
   const rows = rpRows(rpEx)
   if (rows.length === 1) return toast('所选范围没有可导出的流水')
   const [start, end] = rpBounds(rpEx)
-  const filename =
+  const period = rpEx.period === 5 ? '全部时间' : start + '至' + end
+  return rpSaveCSV([bookName, rpEx.mode ? '报表' : '流水', period], rows)
+}
+function rpProfitDownload(ledger, period, mode, rounding, result) {
+  if (!['管理员', '财务'].includes(ledger?.roles?.[ledger.active]) || ledger.enabled?.[ledger.active] === false)
+    return toast('仅所选账本的管理员和财务可以导出')
+  if (!(result?.ratioTotal > 0)) return toast('请至少填写一份有效的分成比例')
+  const r = result
+  const source = mode === 'manual' ? '手动录入' : '账本月度收支'
+  const rows = [
+    ['账本', ledger.bookName, '月份', period, '来源', source, '尾差', rounding === 'last' ? '末人补差' : '最大余数法'],
+    ['汇总（元）', '收入合计', '支出合计', '净利润', '可分配利润', '资金缺口'],
+    ['全部', r.totalIncome, r.totalExpense, r.balance, r.profit, r.deficit],
+    [],
+    ['项目（元）', '收入', '支出', '项目净额'],
+    ...r.projectRows.map((p) => [p.displayName, p.income, p.expense, p.balance]),
+    ['项目合计', r.projectIncome, r.projectExpense, r.projectBalance],
+    [],
     [
-      String(bookName).replace(/[\\/:*?"<>|]/g, '_'),
-      rpEx.mode ? '报表' : '流水',
-      rpEx.period === 5 ? '全部时间' : start + '至' + end,
-    ].join('-') + '.csv'
-  const csv = rpEncode(rows)
+      '参与人（元）', '收入', '支出', '个人净额', '补回亏损', '上缴盈余',
+      '份数', '利润分成', '亏损承担', '净结算（正应收，负应缴）',
+    ],
+    ...r.distributionRows.map((p) => [
+      p.displayName, p.income, p.expense, p.personalBalance, p.personalDeficit, p.personalSurplus,
+      p.ratio, p.profitShare, p.deficitShare, p.result,
+    ]),
+    [
+      '参与人合计', r.partnerIncome, r.partnerExpense, r.partnerIncome - r.partnerExpense,
+      r.personalDeficit, r.personalSurplus, r.ratioTotal, r.profit, r.deficit, r.projectBalance,
+    ],
+  ]
+  return rpSaveCSV([ledger.bookName, '利润分成', period, source], rows, [1, 2, 3, 4, 5, 7, 8, 9])
+}
+function rpSaveCSV(parts, rows, amountColumns) {
+  const filename = parts.join('-').replace(/[\\/:*?"<>|]/g, '_') + '.csv'
+  const csv = rpEncode(rows, amountColumns)
   if (isMobile) {
     return window
       .saveMobileCSV(filename, csv)

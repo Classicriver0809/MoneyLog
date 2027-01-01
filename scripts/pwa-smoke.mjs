@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { publicFiles } from '../server/shell.mjs'
 
 const files = publicFiles()
+const bundle = files.get('/').match(/<script src="(\/src\/app-[a-f0-9]+\.js)"/)[1]
 const types = {
   js: 'text/javascript',
   css: 'text/css',
@@ -28,7 +29,7 @@ const server = createServer((req, res) => {
   })
   let content = files.get(path)
   if (brokenRelease && path === '/sw.js') content = content.replace('moneylog-shell-', 'moneylog-shell-bad-')
-  if (brokenRelease && path === '/src/common.js') content = '<html>proxy error</html>'
+  if (brokenRelease && path === bundle) content = '<html>proxy error</html>'
   res.end(content)
 })
 let browser
@@ -76,7 +77,8 @@ try {
     const cache = await caches.open(name)
     return (await cache.keys()).map((req) => new URL(req.url).pathname)
   })
-  assert.ok(shell.includes('/') && shell.includes('/src/common.js'))
+  assert.ok(shell.includes('/') && shell.includes(bundle))
+  assert.ok(!shell.includes('/src/state.js'))
   assert.ok(!shell.some((path) => path.startsWith('/api/') || path === '/demo'))
   brokenRelease = true
   await page.evaluate(async () => {

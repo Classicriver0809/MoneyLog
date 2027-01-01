@@ -19,13 +19,13 @@ function setServerBase(value) {
   } catch {}
 }
 
-async function remoteRequest(path, body) {
+async function remoteRequest(path, body, timeout = 15000) {
   if (isMobile && !apiBase) throw Error('请先选择服务器')
   const headers = { 'X-MoneyLog': '1' }
   if (body) headers['Content-Type'] = 'application/json'
   if (isMobile && bearer) headers.Authorization = 'Bearer ' + bearer
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 15000)
+  const timer = setTimeout(() => controller.abort(), timeout)
   try {
     const res = await fetch(apiBase + path, {
       method: body ? 'POST' : 'GET',
@@ -41,6 +41,7 @@ async function remoteRequest(path, body) {
     return payload
   } catch (err) {
     if (err.status) throw err
+    if (controller.signal.aborted) throw Error('连接账本服务超时，请重试')
     throw Error('无法连接账本服务，请检查网络或服务器地址')
   } finally {
     clearTimeout(timer)
@@ -106,6 +107,7 @@ function installSnapshot(data, offline = false, preserve = false) {
     old.roles[old.active] === data.books[next].roles[data.books[next].active]
   currentBook = null
   allBooks = data.books
+  profitSharing.prune()
   rpBudgets.clear()
   allBooks.forEach((b, i) => {
     b.mask = masks.get(b.id) ?? false
@@ -141,21 +143,44 @@ function installSnapshot(data, offline = false, preserve = false) {
   paint()
   main.scrollTop = same ? scroll : 0
 }
-async function bootRemote() {
-  clearAccount()
-  if (isMobile && !apiBase) {
-    try {
-      const saved = localStorage.getItem(serverKey)
-      if (saved) setServerBase(saved)
-    } catch {}
-    if (!apiBase) return renderAuth('server')
-  }
-  renderAuth('loading')
+async function bootRemote(timeout = 8000) {
   try {
-    await acceptSession(await remoteRequest('/api/state'))
+    // A partial client cannot install a snapshot. Check before waiting for the network or IndexedDB.
+    if (typeof month !== 'string' || typeof selectLedger !== 'function')
+      throw new ReferenceError('Ledger state is unavailable')
+    clearAccount()
+    if (isMobile && !apiBase) {
+      try {
+        const saved = localStorage.getItem(serverKey)
+        if (saved) setServerBase(saved)
+      } catch {}
+      if (!apiBase) return renderAuth('server')
+    }
+    renderAuth('loading')
+    let data
+    try {
+      data = await remoteRequest('/api/state', undefined, timeout)
+    } catch (err) {
+      return renderAuth((await hasOfflineCopy()) ? 'offline' : 'error', err.message)
+    }
+    await acceptSession(data)
   } catch (err) {
-    renderAuth((await hasOfflineCopy()) ? 'offline' : 'error', err.message)
+    startupFailed(err)
   }
+}
+
+// Keep this independent of the renderer and retain local copies and pending writes.
+function startupFailed(err) {
+  console.error('MoneyLog initialization failed', err)
+  signedIn = null
+  bearer = ''
+  ++revision
+  for (const id of ['header', 'layer', 'nav', 'toast']) $(id).innerHTML = ''
+  main.inert = false
+  main.innerHTML = '<section class="au-startup" role="alert"><h1>账本界面加载失败</h1>' +
+    '<p>请重新加载应用。若仍然失败，请关闭所有 MoneyLog 窗口后重新打开。</p>' +
+    '<button type="button">重新加载应用</button></section>'
+  main.querySelector('button').onclick = () => location.reload()
 }
 function sessionEnded() {
   clearAccount()
@@ -179,6 +204,7 @@ function showNetworkIssue() {
   }
 }
 function editingNow() {
+  if (layer.querySelector('.ps-shared')) return false
   return layer.innerHTML || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)
 }
 function sameAccount(data) {
@@ -277,11 +303,11 @@ async function syncAccount(force = false, retry = false) {
     checking = false
   }
 }
-async function sendChange(op, notice = '已保存') {
+async function sendChange(op, notice = '已保存', target = currentBook) {
   if (writing || !signedIn) return
   writing = true
   ++revision
-  const b = allBooks[currentBook]
+  const b = allBooks[target]
   const body = { id: b?.id, version: b?.version, actor: signedIn.id, syncId, op }
   const append = op.type === 'save' && !op.entry.id && !op.entry.refId
   try {

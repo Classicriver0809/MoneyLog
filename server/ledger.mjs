@@ -1,3 +1,6 @@
+import ProfitCore from '../src/profit-core.js'
+import profitMonth from '../src/profit-month.js'
+
 // The store fills people/roles from the ledger's membership rows. Their indices
 // are stable, including after a member leaves. Clients never send those arrays.
 const categories = [
@@ -90,6 +93,7 @@ export function createLedger(name) {
     simpleMode: false,
     closings: [],
     budgets: {},
+    profitShares: [],
     serial: 0,
   }
 }
@@ -249,6 +253,59 @@ function adminOperation(ledger, activeIndex, op) {
   }
 }
 
+function manualProfitRow(row, partner = false) {
+  fields(row, partner ? ['name', 'income', 'expense', 'ratio'] : ['name', 'income', 'expense'])
+  check(
+    typeof row.name === 'string' && row.name.length <= 32 && !/[\u0000-\u001f]/.test(row.name),
+    '分成名称最多 32 个字符',
+  )
+  for (const amount of [row.income, row.expense])
+    check(Number.isSafeInteger(amount) && amount >= 0 && amount < 1e14, '分成金额无效')
+  return { ...row, name: row.name.trim() }
+}
+
+function shareProfit(ledger, active, op) {
+  const { period, mode, rounding } = op
+  check(typeof period === 'string' && monthPattern.test(period), '分成月份无效')
+  const shares = (ledger.profitShares ?? []).filter((s) => s.period !== period)
+  if (op.type === 'unshareProfit') {
+    fields(op, ['type', 'period'])
+    check(shares.length < (ledger.profitShares?.length ?? 0), '该月分成已撤回', 409)
+    ledger.profitShares = shares
+    return '撤回 ' + period + ' 利润分成'
+  }
+
+  fields(op, ['type', 'period', 'mode', 'rounding', 'projects', 'partners'])
+  check(mode === 'ledger' || mode === 'manual', '分成来源无效')
+  check(rounding === 'remainder' || rounding === 'last', '尾差处理方式无效')
+  check(Array.isArray(op.projects) && Array.isArray(op.partners) && op.partners.length, '分成明细无效')
+  const projects = op.projects.map((row) => manualProfitRow(row))
+  // Rebuild all ledger amounts from the version checked by the store. Member
+  // order is significant for rounding, even when two members have equal weights.
+  let partners
+  if (mode === 'ledger') {
+    const monthly = profitMonth(ledger, period)
+    check(monthly.partners.length === op.partners.length, '分成成员已变化，请刷新后重试', 409)
+    partners = monthly.partners.map((member, i) => {
+      const row = op.partners[i]
+      fields(row, ['member', 'ratio'])
+      check(member.member === row.member, '分成成员已变化，请刷新后重试', 409)
+      return { ...member, ratio: row.ratio }
+    })
+  } else partners = op.partners.map((row) => manualProfitRow(row, true))
+  check(partners.every((p) => Number.isFinite(p.ratio)), '分成份额无效')
+  try {
+    const result = ProfitCore.calculate(projects, partners, rounding)
+    check(result.ratioTotal > 0, '请至少为一人填写正数份额')
+  } catch (err) {
+    if (err instanceof RangeError) check(false, err.message)
+    throw err
+  }
+  const share = { period, mode, rounding, projects, partners, author: ledger.people[active], at: Date.now() }
+  ledger.profitShares = [share, ...shares]
+  return '分享 ' + period + ' 利润分成'
+}
+
 // The caller authenticates the actor and serializes writes. Every rejected
 // operation leaves the ledger untouched, including its serial counter and log.
 export function applyOperation(ledger, activeIndex, op) {
@@ -273,6 +330,9 @@ export function applyOperation(ledger, activeIndex, op) {
     ledger.book.splice(i, 1)
     ledger.trash.push(x)
     summary = '删除流水 ' + describe(x)
+  } else if (op.type === 'shareProfit' || op.type === 'unshareProfit') {
+    check(role === '管理员' || role === '财务', '仅管理员和财务可以分享或撤回分成', 403)
+    summary = shareProfit(ledger, activeIndex, op)
   } else {
     check(role === '管理员', '此操作仅限管理员', 403)
     summary = adminOperation(ledger, activeIndex, op)

@@ -4,6 +4,7 @@ function dispatch(cmd) {
     x = book.find((y) => y.id === i)
   if (!canAct(k, v, i, x) || !checkClosing(k, i, x) || closingAction(k, i)) return
   if (k.startsWith('rp-')) return rpAction(k, v)
+  if (k.startsWith('ps-')) return profitSharing.action(k, v)
   if (homeAction(k, v, i) || settingsAction(k, v, i, x) || transactionAction(k, v, i, x)) return
   switch (k) {
     case 'close':
@@ -23,6 +24,7 @@ function dispatch(cmd) {
       return
     }
     case 'go':
+      if (v === '利润分成') profitSharing.start()
       screen(v)
       return
     case 'tab':
