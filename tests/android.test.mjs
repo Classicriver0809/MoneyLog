@@ -66,7 +66,97 @@ test('固定发布源，同一版本合并并发检查和下载，更新接口�
     assert.deepEqual(Buffer.from(await file.arrayBuffer()), apk)
   }
   assert.equal((await get('/100006.apk')).status, 404)
+  const direct = await fetch(new URL('/MoneyLog.apk', endpoint), { redirect: 'error' })
+  assert.equal(direct.headers.get('Content-Disposition'), 'attachment; filename="MoneyLog.apk"')
+  assert.deepEqual(Buffer.from(await direct.arrayBuffer()), apk)
   assert.deepEqual(requests, [base + '/latest', base + '/assets/5', 'https://release-assets.githubusercontent.com/demo'])
+})
+
+test('公网定时预取，手机从本机缓存直下，GitHub 挂起时也不等待', async (t) => {
+  const dir = await tempDir(t)
+  const seed = androidUpdates(dir, {
+    request: async url => url === base + '/latest' ? Response.json(release()) : new Response(apk),
+  })
+  await seed.current()
+  const response = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  let calls = 0
+  const mirror = androidUpdates(dir, {
+    request: async url => {
+      calls++
+      if (url === base + '/latest') return Response.json(release(6))
+      started.resolve()
+      return response.promise
+    },
+  })
+  mirror.start()
+  t.after(() => mirror.stop())
+  await started.promise
+  assert.equal((await mirror.current()).versionCode, 100005)
+  assert.deepEqual((await mirror.apk()).payload, apk)
+  assert.deepEqual((await mirror.apk(100005)).payload, apk)
+  await assert.rejects(mirror.apk(100006), /not available yet/)
+  assert.equal(calls, 2)
+  response.resolve(new Response(apk))
+  await t.waitFor(async () => assert.equal((await mirror.apk()).info.versionCode, 100006))
+  assert.equal(calls, 2)
+})
+
+test('回源慢时只返回已就绪的版本，首次检查快速失败，后台校验完成即可下载', async (t) => {
+  const dir = await tempDir(t)
+  let clock = 0, run = 5, downloads = 0
+  let started, response
+  const updates = androidUpdates(dir, {
+    now: () => clock,
+    request: async (url) => {
+      if (url === base + '/latest') return Response.json(release(run))
+      downloads++
+      started.resolve()
+      return response.promise
+    },
+  })
+  for (run of [5, 6]) {
+    started = Promise.withResolvers()
+    response = Promise.withResolvers()
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const first = updates.current()
+    await started.promise
+    t.mock.timers.tick(1500)
+    if (run === 5) await assert.rejects(first, /No verified release/)
+    else {
+      const cached = await first
+      assert.equal(cached.versionCode, 100005)
+      assert.equal(cached.preparing, true)
+      assert.deepEqual((await updates.apk(100005)).payload, apk)
+    }
+    await assert.rejects(updates.apk(100000 + run), /not available yet/)
+    t.mock.timers.reset()
+    response.resolve(new Response(apk))
+    await t.waitFor(async () => assert.equal((await updates.current()).versionCode, 100000 + run))
+    assert.equal((await updates.current()).preparing, undefined)
+    assert.deepEqual((await updates.apk(100000 + run)).payload, apk)
+    clock += 300001
+  }
+  assert.equal(downloads, 2)
+})
+
+test('首次下载校验失败不发布版本，冷却后重新请求并校验', async (t) => {
+  const dir = await tempDir(t)
+  let clock = 0, downloads = 0
+  const updates = androidUpdates(dir, {
+    now: () => clock,
+    request: async (url) => {
+      if (url === base + '/latest') return Response.json(release())
+      return new Response(++downloads === 1 ? Buffer.from('bad-data') : apk)
+    },
+  })
+  await assert.rejects(updates.current())
+  clock += 59999
+  await assert.rejects(updates.current())
+  assert.equal(downloads, 1)
+  clock++
+  assert.equal((await updates.current()).versionCode, 100005)
+  assert.equal(downloads, 2)
 })
 
 test('回源超时或新版校验失败会保留旧版，重启后重新校验缓存，拒绝降级', async (t) => {

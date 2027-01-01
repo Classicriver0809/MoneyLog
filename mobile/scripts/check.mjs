@@ -23,6 +23,9 @@ test('Android checks use public HTTPS metadata only and discard untrusted downlo
     return Response.json({ ...data, url: 'https://unrelated.example/app.apk' })
   }
   assert.deepEqual(await latestBuild(origin, response), data)
+  const pending = { ...data, preparing: true }
+  assert.deepEqual(await latestBuild(origin, async () => Response.json(pending)), pending)
+  await assert.rejects(latestBuild(origin, async () => new Response(null, { status: 503 })), /服务器暂时无法提供安装包/)
   for (const invalid of ['http://home.example', origin + '/extra', 'https://user@home.example']) {
     await assert.rejects(latestBuild(invalid, response), /服务器地址无效/)
   }

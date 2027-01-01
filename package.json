@@ -10,7 +10,7 @@
     "backup": "node server/backup.mjs create",
     "smoke": "node scripts/smoke.mjs && node scripts/optimistic-smoke.mjs && node scripts/profit-smoke.mjs && node scripts/profit-share-smoke.mjs && node scripts/write-queue-smoke.mjs && node scripts/kind-swipe-smoke.mjs",
     "offline-test": "node scripts/offline-smoke.mjs && node scripts/pwa-smoke.mjs && node scripts/startup-smoke.mjs",
-    "native-sync-test": "npm --prefix mobile run web && node scripts/native-sync-smoke.mjs"
+    "native-sync-test": "npm --prefix mobile run web && node scripts/native-sync-smoke.mjs && node scripts/apk-update-smoke.mjs"
   },
   "engines": {
     "node": ">=24"

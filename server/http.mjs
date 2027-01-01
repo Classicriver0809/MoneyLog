@@ -64,15 +64,15 @@ export function service({ dir, publicOrigin = process.env.PUBLIC_ORIGIN || '', a
         fail(403, '请使用本机地址或配置的域名')
       if (path === '/health') return json({ ok: true })
       const update = /^\/updates\/android(?:\/([1-9]\d{0,9})\.apk)?$/.exec(path)
-      if (update) {
+      if (update || path === '/MoneyLog.apk') {
         if (!['GET', 'HEAD'].includes(req.method)) fail(405, '不支持的请求')
         if (req.headers.origin === 'https://localhost') {
           res.setHeader('Access-Control-Allow-Origin', 'https://localhost')
           res.setHeader('Vary', 'Origin')
         }
         try {
-          if (!update[1]) return json(await android.current())
-          const file = await android.apk(Number(update[1]))
+          if (update && !update[1]) return json(await android.current())
+          const file = await android.apk(update ? Number(update[1]) : undefined)
           if (!file) fail(404, '版本已变更，请重新检查更新')
           res.writeHead(200, {
             'Content-Type': 'application/vnd.android.package-archive',

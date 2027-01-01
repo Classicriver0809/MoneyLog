@@ -51,8 +51,20 @@ export async function web() {
     .apk-update { max-height: 86vh; overflow: auto; margin: auto; overflow-wrap: anywhere; }
     .apk-update .apk-version { font-size: 13px; margin-top: 6px; }
     .apk-update .pwa-note { max-height: 32vh; overflow: auto; white-space: pre-line; }
-    .apk-actions .pwa-install { width: 100%; margin: 0; }
+    .apk-transfer { margin: 20px 0 18px; font-variant-numeric: tabular-nums; }
+    .apk-transfer > div { display: flex; align-items: center; justify-content: space-between; color: #155a57; font-size: 14px; }
+    .apk-transfer > div:last-child { color: #536964; font-size: 12px; min-height: 20px; }
+    .apk-transfer progress { display: block; width: 100%; height: 9px; margin: 12px 0 7px; accent-color: #15736c; }
+    .apk-transfer progress[value] { appearance: none; border-radius: 6px; overflow: hidden; }
+    .apk-transfer progress::-webkit-progress-bar { background: #e2eeeb; }
+    .apk-transfer progress::-webkit-progress-value { background: #15736c; border-radius: 6px; }
+    .apk-actions .pwa-install { display: flex; width: 100%; margin: 0; }
     .apk-actions .pwa-install:last-child { color: #586c69; }
+    .apk-notice {
+      position: fixed; z-index: 10000; bottom: calc(90px + var(--safe-area-inset-bottom, 0px));
+      left: 50%; transform: translateX(-50%); width: max-content; max-width: 88%; pointer-events: none;
+      border-radius: 10px; background: #153f3c; color: white; font-size: 14px; padding: 12px 16px;
+    }
   `,
   )
   await build({

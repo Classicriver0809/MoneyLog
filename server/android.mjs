@@ -54,7 +54,8 @@ function verify(info, payload) {
 
 async function download(request, id, info) {
   const options = {
-    signal: AbortSignal.timeout(180000), redirect: 'manual',
+    // Slow connections to the release host need time. Phones never wait for this transfer.
+    signal: AbortSignal.timeout(15 * 60 * 1000), redirect: 'manual',
     headers: { ...headers, Accept: 'application/octet-stream' },
   }
   let res = await request(releases + '/assets/' + id, options)
@@ -86,7 +87,7 @@ export function androidUpdates(dir, { request = fetch, now = Date.now } = {}) {
   const folder = join(dir, 'android-updates')
   const index = join(folder, 'release.json')
   const file = (code) => join(folder, code + '.apk')
-  let ready, saved, latest, refresh, transfer, nextCheck = 0, retryAfter = 0
+  let ready, saved, refresh, pendingCode, interval, nextCheck = 0
   async function restore() {
     try {
       const release = JSON.parse(await readFile(index, 'utf8'))
@@ -94,7 +95,6 @@ export function androidUpdates(dir, { request = fetch, now = Date.now } = {}) {
       const payload = await readFile(file(info.versionCode))
       verify(info, payload)
       saved = { info, payload }
-      latest = { info, release }
     } catch {
       // First use or incomplete disk cache: fetch a fresh verified copy.
     }
@@ -106,19 +106,50 @@ export function androidUpdates(dir, { request = fetch, now = Date.now } = {}) {
       })
       const release = JSON.parse((await bytes(res, 512 * 1024)).toString())
       const info = metadata(release)
-      if (!latest || info.versionCode > latest.info.versionCode) latest = { info, release }
+      if (!saved || info.versionCode > saved.info.versionCode) {
+        pendingCode = info.versionCode
+        await cache({ info, release })
+      }
+      pendingCode = undefined
       nextCheck = now() + 300000
-      // Warm the cache while the phone shows the release notes.
-      if (saved?.info.versionCode !== latest.info.versionCode) void prepare().catch(() => {})
     } catch {
       nextCheck = now() + 60000
     }
   }
+  function refreshCache() {
+    if (refresh || now() < nextCheck) return refresh
+    // All callers share a short wait. A slow GitHub transfer keeps running
+    // after that deadline, without tying up any phone's download request.
+    let timer
+    const deadline = new Promise((resolve) => { timer = setTimeout(resolve, 1500) })
+    const job = check().finally(() => {
+      clearTimeout(timer)
+      refresh = null
+    })
+    refresh = Promise.race([job, deadline])
+    return refresh
+  }
   async function current() {
     await (ready ??= restore())
-    if (now() >= nextCheck) await (refresh ??= check().finally(() => { refresh = null }))
-    if (!latest) throw Error('Cannot check release')
-    return latest.info
+    if (!interval) await refreshCache()
+    if (!saved) throw Error('No verified release available')
+    return pendingCode ? { ...saved.info, preparing: true } : saved.info
+  }
+  // On public servers only the scheduled job contacts GitHub. Requests read
+  // the last verified package even if the upstream is slow or offline.
+  function start() {
+    if (interval) return
+    const tick = async () => {
+      await (ready ??= restore())
+      if (interval) await refreshCache()
+    }
+    interval = setInterval(tick, 60000)
+    interval.unref()
+    void tick()
+  }
+  function stop() {
+    clearInterval(interval)
+    interval = undefined
   }
   async function cache({ info, release }) {
     const asset = release.assets.find((a) => a.name === 'MoneyLog.apk')
@@ -129,25 +160,13 @@ export function androidUpdates(dir, { request = fetch, now = Date.now } = {}) {
     const previous = saved
     saved = { info, payload }
     if (previous) await rm(file(previous.info.versionCode), { force: true }).catch(() => {})
-    return saved
-  }
-  async function prepare() {
-    if (now() < retryAfter) throw Error('Download cooling down')
-    transfer ??= cache(latest).catch((error) => {
-      retryAfter = now() + 60000
-      if (saved) latest = { info: saved.info }
-      nextCheck = retryAfter
-      throw error
-    }).finally(() => { transfer = null })
-    return transfer
   }
   async function apk(code) {
     await (ready ??= restore())
-    if (saved?.info.versionCode === code) return saved
-    if (code !== (await current()).versionCode) return null
-    if (saved?.info.versionCode === code) return saved
-    const result = await prepare()
-    return result.info.versionCode === code ? result : null
+    if (!interval && (!saved || (code && saved.info.versionCode !== code))) await refreshCache()
+    if (saved && (code === undefined || saved.info.versionCode === code)) return saved
+    if (!saved || code === pendingCode) throw Error('Release not available yet')
+    return null
   }
-  return { current, apk }
+  return { current, apk, start, stop }
 }
