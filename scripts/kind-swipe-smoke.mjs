@@ -85,7 +85,9 @@ try {
   await drag(5, 120)
   await touch('End')
   await page.locator('.trsection').waitFor({ state: 'detached' })
+  // Start a fresh editor for the independent reduced-motion configuration.
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.reload()
   await page.evaluate(() => { simpleMode = true })
   await tap('new')
   await tap('kind:1')
