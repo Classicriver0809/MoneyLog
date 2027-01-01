@@ -494,7 +494,8 @@ function trBindSwipe(section, count) {
     // Leave both system back edges, text editing and native pickers alone.
     if (x <= 22 || x >= innerWidth - 22 || target.closest('input,select')) return
     if (!target.closest('.trtabs,.trviewport,.trfill')) return
-    drag = { id: event.pointerId, x, y, time: event.timeStamp }
+    const tab = target.closest('.trtabs [data-go^="kind:"]')
+    drag = { id: event.pointerId, x, y, time: event.timeStamp, tab }
   })
   section.addEventListener('pointermove', (event) => {
     if (!drag || event.pointerId !== drag.id) return
@@ -524,7 +525,15 @@ function trBindSwipe(section, count) {
     if (event.type === 'lostpointercapture' && event.target !== section) return
     const ended = drag
     drag = null
-    if (!ended.width) return
+    if (!ended.width) {
+      // A native click may be suppressed immediately after a touch drag.
+      if (event.type === 'pointerup' && event.pointerType === 'touch' && ended.tab &&
+          Math.hypot(event.clientX - ended.x, event.clientY - ended.y) < 7) {
+        skipTap = true
+        action(ended.tab.dataset.go)
+      }
+      return
+    }
     const dx = ended.x - event.clientX
     const distance = Math.abs(dx)
     const flick = distance >= 28 && distance > (event.timeStamp - ended.time) * 0.5

@@ -10,6 +10,7 @@ function renderAuth(mode, message = '') {
     loading: ['正在连接账本', '请稍候…', ''],
     error: ['暂时无法连接', '请检查网络并确认账本服务已启动。', '重新连接'],
     server: ['连接你的服务器', '请使用账本管理员提供的 HTTPS 地址。', '连接服务器'],
+    initialize: ['等待管理员建账', '首次建账仅限私有连接。请由服务器管理员在电脑上通过 SSH 初始化，完成后再登录。', '重新检查'],
     setup: ['创建第一个账本', '你将成为管理员，稍后可以邀请其他人一起记账。', '创建账本并登录'],
     login: ['登录账本', '使用你在这台服务器上的账号登录。', '登录'],
     join: ['加入共享账本', '首次加入请填写邀请码和新账号信息。已有账号可登录后加入。', '注册并加入'],
@@ -188,11 +189,11 @@ function renderAuth(mode, message = '') {
     busy = true
     warning.textContent = ''
     submit.disabled = true
-    submit.textContent = mode === 'server' || mode === 'error' ? '正在连接…' : '正在提交…'
+    submit.textContent = mode === 'server' || mode === 'error' || mode === 'initialize' ? '正在连接…' : '正在提交…'
     try {
       if (mode === 'offline') return await unlockOffline(body)
       if (mode === 'server') await setServerBase(body.server)
-      if (mode === 'server' || mode === 'error') await bootRemote(15000)
+      if (mode === 'server' || mode === 'error' || mode === 'initialize') await bootRemote(15000)
       else {
         const result = await remoteRequest('/api/' + mode, body)
         try {

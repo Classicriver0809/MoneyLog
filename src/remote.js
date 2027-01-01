@@ -72,7 +72,7 @@ function clearAccount() {
 }
 async function acceptSession(data, password) {
   clearAccount()
-  if (!data.user) return renderAuth(data.setup ? 'setup' : 'login')
+  if (!data.user) return renderAuth(data.setupRestricted ? 'initialize' : data.setup ? 'setup' : 'login')
   bearer = data.token || ''
   if (!data.syncId || !data.offlineKey) return renderAuth('error', '请先将账本服务器升级到 0.3 或更高版本')
   syncId = data.syncId

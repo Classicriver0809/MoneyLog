@@ -77,6 +77,19 @@ async function fixture(t) {
   return { client, restart, url: () => base }
 }
 
+test('空服务器仅在私有入口允许创建首个管理员', async (t) => {
+  const { client, restart } = await fixture(t)
+  const origin = 'https://money.example.com'
+  await restart(origin)
+  assert.equal((await client(origin).state()).setupRestricted, true)
+  await client(origin).call('setup', owner, 403)
+  await restart()
+  assert.equal((await client().state()).setupRestricted, undefined)
+  await client().call('setup', owner)
+  await restart(origin)
+  assert.deepEqual(await client(origin).state(), {setup: false, user: null, stamp: ''})
+})
+
 test('首次建账、会话注销、重启后登录并读取持久化的流水', async (t) => {
   const { client, restart, url } = await fixture(t)
   assert.deepEqual(await (await fetch(url() + '/health')).json(), { ok: true })

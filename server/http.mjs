@@ -116,7 +116,9 @@ export function service({ dir, publicOrigin = process.env.PUBLIC_ORIGIN || '', a
         : req.headers.cookie?.match(/(?:^|;\s*)ml_session=([A-Za-z0-9_-]{43})(?:;|$)/)?.[1]
       const state = (token, extra = {}) => {
         const u = store.session(token)
-        return { stamp: '', ...store.snapshot(u), ...extra }
+        const state = store.snapshot(u)
+        if (state.setup && publicOrigin) state.setupRestricted = true
+        return { stamp: '', ...state, ...extra }
       }
       const setKey = (value) => {
         if (!mobile)
@@ -139,7 +141,7 @@ export function service({ dir, publicOrigin = process.env.PUBLIC_ORIGIN || '', a
       const body = await parseBody(req)
       if (['/api/login', '/api/setup', '/api/join'].includes(path)) {
         if (path === '/api/setup' && (publicOrigin || !local))
-          fail(403, '首次创建管理员请从本机访问，并先不设置 PUBLIC_ORIGIN')
+          fail(403, '请使用服务器的私有初始化入口创建管理员，完成后回到此处登录')
         throttle(req.socket.remoteAddress)
         inflight++
         try {
