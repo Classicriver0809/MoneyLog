@@ -229,7 +229,7 @@ async function forgetCopy(account) {
   })
 }
 
-// Pending entries never contribute to balances, exports or the confirmed history.
+// The confirmed snapshot never contains local projections.
 function pendingList() {
   if (!outbox.length) return ''
   return (
@@ -237,11 +237,11 @@ function pendingList() {
     outbox.length +
     ' 笔</h3>' +
     outbox
-      .map(({ body, name, error }) => {
-        const x = body.op.entry
+      .map(({ body, name, error, previous, instant }) => {
+        const x = body.op.entry || previous
         return (
           '<div class="off-row"><div class="between"><b>' +
-          esc(x.c) +
+          (previous ? '删除 · ' : '') + esc(x.c) +
           '</b>' +
           trMoney(x) +
           '</div>' +
@@ -256,7 +256,7 @@ function pendingList() {
           '<div class="between"><span>' +
           esc(error || '等待服务器确认') +
           '</span>' +
-          btn('discardAsk:' + body.request, '放弃补传', 'off-danger') +
+          (instant && !error ? '' : btn('discardAsk:' + body.request, '放弃补传', 'off-danger')) +
           '</div></div>'
         )
       })
@@ -272,7 +272,7 @@ function paintStorageWarning() {
       btn(
         'syncInfo',
         icon('swap', 17) +
-          (failed ? failed + ' 笔流水未入账，查看原因' : esc(cacheWarning)) +
+          (failed ? failed + (outbox.some((x) => x.previous) ? ' 项操作待核对' : ' 笔流水未入账，查看原因') : esc(cacheWarning)) +
           icon('right', 14),
         'off-notice',
       ),
@@ -284,10 +284,10 @@ function syncInfo() {
     '本机副本',
     '<p class="hint">' +
       esc(cacheWarning || (device?.wrapper ? '本机加密保留近 10 天流水。' : '重新登录后可启用离线解锁。')) +
-      (outbox.length ? ' 待确认的流水暂不计入余额和报表，请先处理再退出登录。' : '') +
+      (outbox.length ? ' 退出登录前请处理完待确认的记录。' : '') +
       '</p>' +
       pendingList() +
-      (outbox.length ? btn('sync', '重新提交', 'st-primary wide') : ''),
+      (outbox.some((x) => x.error || !x.instant) ? btn('sync', '重新提交', 'st-primary wide') : ''),
   )
 }
 function showOfflineView() {

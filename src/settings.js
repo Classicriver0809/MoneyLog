@@ -126,7 +126,10 @@ function settings() {
           stNav('go:项目', 'book', '项目管理'),
       ) +
       (onlineMode
-        ? accountSettings()
+        ? accountSettings() +
+          (isMobile && window.moneylogCheckUpdates
+            ? stList(stNav('appAbout', 'book', '关于 MoneyLog', window.moneylogVersion || '检查更新'))
+            : '')
         : storageButton() +
           (stIsAdmin() ? stList(btn('reset', '还原演示数据', 'st-slim')) : '') +
           stDesc('演示模式刷新还原，开启本机保存后可保留试记。请勿填写真实的财务或身份信息。')),
@@ -382,6 +385,16 @@ const settingsViews = {
 }
 function settingsAction(k, v, i, x) {
   switch (k) {
+    case 'appAbout':
+      stShow(
+        '关于 MoneyLog',
+        stDesc('安卓客户端' + (window.moneylogVersion ? ' · ' + esc(window.moneylogVersion) : '')) +
+          btn('appUpdate', '检查更新', 'st-primary wide'),
+      )
+      break
+    case 'appUpdate':
+      window.moneylogCheckUpdates?.(apiBase)
+      break
     case 'setPerson':
       stProfile(i)
       break

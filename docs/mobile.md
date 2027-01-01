@@ -2,13 +2,31 @@
 
 | 设备 | 安装方法 | 如何更新 |
 | --- | --- | --- |
-| Android 原生应用 | [下载最新正式版 MoneyLog.apk](https://github.com/Classicriver0809/MoneyLog/releases/latest/download/MoneyLog.apk)，按系统提示安装 | 下载新版 APK 后直接打开，确认更新 |
+| Android 原生应用 | [下载最新正式版 MoneyLog.apk](https://github.com/Classicriver0809/MoneyLog/releases/latest/download/MoneyLog.apk)，按系统提示安装 | 使用每日更新提醒，或点「设置 → 关于 MoneyLog → 检查更新」 |
 | Android 网页应用 | 用 Chrome 打开自己的 HTTPS 账本地址，点「添加到主屏幕」或「安装应用」 | 家里服务器升级后，联网关闭并重新打开网页应用 |
 | iPhone / iPad 网页应用 | 用 Safari 打开账本，点「分享」→「添加到主屏幕」，如有「作为网页 App 打开」请开启 | 同上，无需 Apple 开发者签名 |
 
 安卓安装包支持 Android 7 及以上，建议更新系统 WebView。首次请联网从桌面图标打开并登录。网页应用和 APK 的本地存储相互独立，切换前请先确认待同步的流水已上传到服务器。
 
 **从旧调试版切换**时，如果提示签名冲突，先确认手机数据已同步到服务器，并导出需要保留的本地记录，再卸载旧版，安装正式版。卸载会删除应用本地数据。以后使用同一发布证书的新版可直接覆盖升级。
+
+## 安卓应用内更新
+
+用旧版的成员需要先手动下载一次新版 APK 并覆盖安装。管理服务器的人也要更新家里的 MoneyLog 服务，保持应用内的 HTTPS 地址不变。
+
+新版会自动检查更新，发现新版本后可查看说明，选择下载、稍后提醒或跳过。下载后按安卓系统提示确认安装。若手机要求授予 MoneyLog 安装应用的权限，先确认是自己发起的更新。安装完成后可以在系统设置中关闭这项权限。
+
+### 家庭服务器缓存
+
+服务器在收到 `GET /updates/android` 后从公开仓库 `Classicriver0809/MoneyLog` 查询最新正式版，正常情况下 5 分钟内复用查询结果。发现新版本后，服务器会在后台下载 APK，检查大小和 SHA-256，再将校验过的版本保存在数据目录下的 `android-updates/`。多部手机首次下载会共享这次请求。首次回源可能较慢，可以稍后重试。
+
+手机从同一服务器的 `/updates/android/<versionCode>.apk` 取包。两个更新地址只提供公开发布信息和安装包，无需登录凭据。反向代理应保留这两个路径，避免重写内容或插入登录页面。家里服务器需要能访问 `api.github.com` 和 `release-assets.githubusercontent.com`。GitHub 暂时不可用时，服务器仍可提供已验证的缓存包。
+
+发布后可以在服务器本机执行以下命令，检查版本并提前触发缓存。如果结果仍是上一版，等待 5 分钟再执行一次。
+
+```sh
+curl --fail --silent --show-error http://127.0.0.1:8190/updates/android
+```
 
 ## GitHub 自动发布
 

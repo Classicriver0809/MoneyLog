@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
+import { enableUpdates } from './updates.mjs'
 
 const directory = Directory.Cache
 const folder = 'MoneyLogExports'
@@ -38,6 +39,7 @@ if (typeof window !== 'undefined') {
   if (Capacitor.isNativePlatform()) {
     window.moneylogTap = () => Haptics.impact({ style: ImpactStyle.Light }).catch(() => {})
     if (Capacitor.getPlatform() === 'android') {
+      enableUpdates()
       App.addListener('backButton', () => {
         if (window.moneylogBack && !window.moneylogBack()) App.minimizeApp().catch(() => {})
       })

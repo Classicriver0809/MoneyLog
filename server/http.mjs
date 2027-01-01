@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { publicFiles } from './shell.mjs'
 import { openStore } from './store.mjs'
+import { androidUpdates } from './android.mjs'
 
 const mobileOrigins = ['capacitor://localhost', 'https://localhost']
 const mime = {
@@ -32,7 +33,7 @@ async function parseBody(req) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) fail(400, '请求格式不正确')
   return data
 }
-export function service({ dir, publicOrigin = process.env.PUBLIC_ORIGIN || '' }) {
+export function service({ dir, publicOrigin = process.env.PUBLIC_ORIGIN || '', android = androidUpdates(dir) }) {
   if (publicOrigin && (new URL(publicOrigin).origin !== publicOrigin || !publicOrigin.startsWith('https://')))
     throw new Error('PUBLIC_ORIGIN 必须为 HTTPS 根地址，不含末尾斜杠')
   const files = publicFiles()
@@ -62,6 +63,29 @@ export function service({ dir, publicOrigin = process.env.PUBLIC_ORIGIN || '' })
       if (!local && (!publicOrigin || new URL(publicOrigin).host !== host))
         fail(403, '请使用本机地址或配置的域名')
       if (path === '/health') return json({ ok: true })
+      const update = /^\/updates\/android(?:\/([1-9]\d{0,9})\.apk)?$/.exec(path)
+      if (update) {
+        if (!['GET', 'HEAD'].includes(req.method)) fail(405, '不支持的请求')
+        if (req.headers.origin === 'https://localhost') {
+          res.setHeader('Access-Control-Allow-Origin', 'https://localhost')
+          res.setHeader('Vary', 'Origin')
+        }
+        try {
+          if (!update[1]) return json(await android.current())
+          const file = await android.apk(Number(update[1]))
+          if (!file) fail(404, '版本已变更，请重新检查更新')
+          res.writeHead(200, {
+            'Content-Type': 'application/vnd.android.package-archive',
+            'Content-Length': file.info.size,
+            'Content-Disposition': 'attachment; filename="MoneyLog.apk"',
+            'Cache-Control': 'no-store, no-transform',
+          })
+          return res.end(req.method === 'HEAD' ? undefined : file.payload)
+        } catch (error) {
+          if (error.status === 404) throw error
+          fail(503, '暂时无法获取安卓更新，请稍后重试')
+        }
+      }
       if (!path.startsWith('/api/')) {
         const content = files.get(path)
         if (!['GET', 'HEAD'].includes(req.method) || content === undefined) fail(404, '页面不存在')
@@ -137,6 +161,7 @@ export function service({ dir, publicOrigin = process.env.PUBLIC_ORIGIN || '' })
       if (!user) fail(401, '登录已过期，请重新登录')
       if (body.actor != null && body.actor !== user.id) fail(401, '当前登录账号已变化，请重新登录')
       if (path === '/api/updates') return json(store.updates(user, body))
+      if (path === '/api/receipt') return json(state(key, { committed: store.hasReceipt(user, body) }))
       if (path === '/api/change') return json(state(key, store.change(user, body)))
       fail(404, '操作不存在')
     } catch (e) {

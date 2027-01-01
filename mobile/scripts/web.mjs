@@ -48,6 +48,11 @@ export async function web() {
       border: 0; box-shadow: none; margin: auto;
     }
     html[data-mobile] input, html[data-mobile] select { font-size: 16px }
+    .apk-update { max-height: 86vh; overflow: auto; margin: auto; overflow-wrap: anywhere; }
+    .apk-update .apk-version { font-size: 13px; margin-top: 6px; }
+    .apk-update .pwa-note { max-height: 32vh; overflow: auto; white-space: pre-line; }
+    .apk-actions .pwa-install { width: 100%; margin: 0; }
+    .apk-actions .pwa-install:last-child { color: #586c69; }
   `,
   )
   await build({

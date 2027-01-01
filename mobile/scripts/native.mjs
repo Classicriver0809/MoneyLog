@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { icons } from './icons.mjs'
 import { web } from './web.mjs'
@@ -30,10 +30,32 @@ if (target === 'android') {
   )
   const gradle = 'android/app/build.gradle'
   writeFileSync(gradle, androidGradle(readFileSync(gradle, 'utf8'), version, process.env.GITHUB_RUN_NUMBER))
+  // Capacitor installs a global cookie handler. Use an isolated HTTP client for APKs.
+  patch(gradle, 'dependencies {', 'dependencies {\n    implementation "com.squareup.okhttp3:okhttp:4.12.0"')
+  patch(
+    'android/app/src/main/AndroidManifest.xml',
+    '</manifest>',
+    '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>',
+  )
+  const java = 'android/app/src/main/java/dev/moneylog/app/'
+  copyFileSync('native/UpdatePlugin.java', java + 'UpdatePlugin.java')
+  patch(
+    java + 'MainActivity.java',
+    'extends BridgeActivity {}',
+    `extends BridgeActivity {
+    @Override
+    public void onCreate(android.os.Bundle state) {
+        registerPlugin(UpdatePlugin.class);
+        super.onCreate(state);
+    }
+}`,
+  )
   patch('android/app/src/main/res/values/ic_launcher_background.xml', '#FFFFFF', '#123F48')
   writeFileSync(
     'android/app/src/main/res/xml/file_paths.xml',
-    '<?xml version="1.0" encoding="utf-8"?>\n<paths><cache-path name="exports" path="MoneyLogExports/" /></paths>\n',
+    '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n' +
+      '  <cache-path name="exports" path="MoneyLogExports/" />\n' +
+      '  <cache-path name="updates" path="MoneyLogUpdates/" />\n</paths>\n',
   )
 } else {
   patch(

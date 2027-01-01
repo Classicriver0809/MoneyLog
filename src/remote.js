@@ -47,6 +47,7 @@ async function remoteRequest(path, body) {
   }
 }
 function clearAccount() {
+  document.querySelectorAll('dialog.ml-failure').forEach((dialog) => dialog.remove())
   ++revision
   signedIn = null
   device = null
@@ -84,9 +85,10 @@ async function acceptSession(data, password) {
   }
   signedIn = data.user
   installSnapshot(data)
+  if (isMobile) window.moneylogAutoUpdate?.(apiBase)
   if (outbox.length) void syncAccount(true)
 }
-function installSnapshot(data, offline = false) {
+function installSnapshot(data, offline = false, preserve = false) {
   if (!data.user || data.user.id !== signedIn?.id || data.syncId !== syncId) return sessionEnded()
   ++revision
   lastStamp = data.stamp
@@ -109,7 +111,7 @@ function installSnapshot(data, offline = false) {
     b.mask = masks.get(b.id) ?? false
     for (const [k, n] of Object.entries(b.budgets)) rpBudgets.set(i + '|' + k, n)
   })
-  closeSheet()
+  if (!preserve || !same) closeSheet()
   if (!allBooks.length) {
     people = roles = merchants = projects = trash = logs = book = historyStack = []
     view = '首页'
@@ -201,20 +203,20 @@ async function refreshData() {
 async function postPending(item) {
   const account = device
   try {
-    const result = await remoteRequest('/api/change', item.body)
+    const result = await transmit(item, account)
     sameAccount(result)
     await persistUpdate(result)
     await removePending(account, item.body.request)
     return result
   } catch (err) {
-    if (![400, 403, 409, 413, 422].includes(err.status)) throw err
+    if (device !== account || (!err.exhausted && ![400, 403, 409, 413, 422].includes(err.status))) throw err
     item.error = err.message
     await storePending(item, true)
     return null
   }
 }
-async function syncAccount(force = false) {
-  if (checking || writing || !signedIn || document.hidden) return
+async function syncAccount(force = false, retry = false) {
+  if (checking || publishing || writing || !signedIn || document.hidden) return
   if (force) closeSheet()
   const start = revision
   checking = true
@@ -253,7 +255,7 @@ async function syncAccount(force = false) {
     if (start !== revision || writing || (editingNow() && !removed)) return
     const different = JSON.stringify(outbox) !== JSON.stringify(queue)
     outbox = queue
-    const work = queue.filter((item) => !item.error || force || changed || unavailable)
+    const work = queue.filter((item) => !item.error || retry)
     if (!force && !unavailable && !changed && !different && !work.length) return
     let data = await refreshData()
     if (start !== revision || writing || (editingNow() && !removed)) return
@@ -275,39 +277,6 @@ async function syncAccount(force = false) {
     checking = false
   }
 }
-async function queueEntry(body, notice) {
-  const item = { body: { ...body, request: randomId(), append: true }, at: Date.now(), name: bookName }
-  try {
-    await storePending(item)
-  } catch {
-    return toast('本机保存失败，尚未提交。请检查存储空间并重试')
-  }
-  outbox.push(item)
-  if (unavailable || navigator.onLine === false) {
-    closeSheet()
-    showNetworkIssue()
-    paint()
-    toast('已保存在本机')
-    return
-  }
-  try {
-    const result = await postPending(item)
-    if (result) {
-      installSnapshot(result)
-      toast(notice)
-    } else {
-      closeSheet()
-      paint()
-      syncInfo()
-    }
-  } catch (err) {
-    if (err.status === 401) return sessionEnded()
-    closeSheet()
-    showNetworkIssue()
-    paint()
-    toast('服务器尚未确认，已保留在本机')
-  }
-}
 async function sendChange(op, notice = '已保存') {
   if (writing || !signedIn) return
   writing = true
@@ -316,7 +285,9 @@ async function sendChange(op, notice = '已保存') {
   const body = { id: b?.id, version: b?.version, actor: signedIn.id, syncId, op }
   const append = op.type === 'save' && !op.entry.id && !op.entry.refId
   try {
-    if (append && device?.wrapper && !cacheWarning) return await queueEntry(body, notice)
+    if ((append || op.type === 'remove') && device && !cacheWarning && (!unavailable || device.wrapper))
+      return await enqueueInstant(body)
+    if (publishing) return toast('上一笔正在处理，请稍后重试')
     if (unavailable || navigator.onLine === false) return toast('此操作需要连接账本服务器')
     const fingerprint = JSON.stringify(body)
     if (unsent?.fingerprint !== fingerprint) unsent = { fingerprint, request: randomId() }
@@ -419,7 +390,7 @@ function remoteAction(cmd) {
     )
   if (k === 'discard') return discardPending(v)
   if (k === 'syncInfo') return syncInfo()
-  if (k === 'sync') return syncAccount(true)
+  if (k === 'sync') return syncAccount(true, true)
   if (k === 'close') return closeSheet()
   if (unavailable) {
     if (k === 'lockOffline') {
@@ -515,7 +486,10 @@ function remoteAction(cmd) {
 }
 if (onlineMode) {
   setInterval(() => syncAccount(), 4000)
-  document.addEventListener('visibilitychange', () => syncAccount())
+  document.addEventListener('visibilitychange', () => {
+    if (isMobile && !document.hidden && signedIn && !unavailable) window.moneylogAutoUpdate?.(apiBase)
+    void syncAccount()
+  })
   window.addEventListener('online', () => syncAccount())
   window.addEventListener('offline', () => {
     if (!writing && signedIn) showNetworkIssue()

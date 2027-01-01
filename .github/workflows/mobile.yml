@@ -259,6 +259,7 @@ jobs:
           fi
           cp MoneyLog.apk "MoneyLog-$VERSION.apk"
           sha256sum MoneyLog.apk "MoneyLog-$VERSION.apk" > SHA256SUMS
+          changes=$(gh api "$repo/commits/$GITHUB_SHA" --jq '.commit.message | split("\n")[0][0:300]')
           cat > notes.md <<EOF
           Android 7 及以上可下载 **MoneyLog.apk**。两个 APK 内容相同，任选一个即可。
           已安装正式版的设备可直接覆盖升级。旧调试版若出现签名冲突，请先同步并导出数据，再卸载调试版。
@@ -268,6 +269,9 @@ jobs:
           - 签名证书 SHA-256 为 \`$CERT\`
           - APK SHA-256 为 \`$CHECKSUM\`
           - [查看对应代码]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)
+
+          ## 更新内容
+          $changes
           EOF
           gh release create "$tag" MoneyLog.apk "MoneyLog-$VERSION.apk" SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \

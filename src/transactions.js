@@ -19,7 +19,8 @@ function trSubpanel(title, contents) {
   layer.append(panel)
 }
 const trIcon = (a, k, label) => btn(a, icon(k, 22, 1.6), 'icon', label)
-const trEditable = (x) => !onlineMode || stManageAll() || (stRoleFor(active) === '成员' && x.p === active)
+const trEditable = (x) =>
+  !onlineMode || (x.id > 0 && (stManageAll() || (stRoleFor(active) === '成员' && x.p === active)))
 const trTools = (x) =>
   !trEditable(x)
     ? ''
@@ -229,7 +230,8 @@ function detail(x) {
       (x.photo ? '<img class="trpic" alt="票据" src="' + esc(x.photo) + '">' : '') +
       (!trEditable(x)
         ? '<p class="hint">' +
-          (stRoleFor(active) === '成员' ? '这笔流水由其他成员记录，只能查看。' : '当前角色只可查看账本。') +
+          (x.id < 0 ? '刚记录的流水稍后可编辑。' :
+            stRoleFor(active) === '成员' ? '这笔流水由其他成员记录，只能查看。' : '当前角色只可查看账本。') +
           '</p>'
         : '<div class="flex tracts">' +
           btn('trCopy:' + x.id, '复制', 'act secondary') +

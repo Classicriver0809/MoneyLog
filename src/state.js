@@ -159,6 +159,10 @@ function newLedger(name, full = false) {
   return data
 }
 function saveLedger() {
+  if (onlineMode) {
+    if (currentBook != null) allBooks[currentBook].mask = mask
+    return
+  }
   if (currentBook != null)
     Object.assign(allBooks[currentBook], {
       people,
@@ -179,6 +183,7 @@ function selectLedger(i) {
   currentBook = i
   ;({ people, roles, bookName, merchants, projects, trash, logs, simpleMode, active, book, mask } =
     allBooks[i])
+  if (onlineMode) projectPending()
   month = ym(today)
   filter = {}
   reportType = 0

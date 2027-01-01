@@ -339,6 +339,14 @@ export function openStore(dir) {
   return {
     db,
     session,
+    hasReceipt(user, { syncId: expected, request, id }) {
+      checkSyncId(user, expected)
+      ensure(Number.isSafeInteger(id) && typeof request === 'string', 400, '请提供账本和操作编号')
+      return !!one(
+        'SELECT 1 FROM append_receipts WHERE user=? AND request=? AND ledger=? UNION ALL SELECT 1 FROM receipts WHERE user=? AND request=? AND ledger=? LIMIT 1',
+        user.id, request, id, user.id, request, id,
+      )
+    },
     authenticate,
     snapshot,
     syncId,

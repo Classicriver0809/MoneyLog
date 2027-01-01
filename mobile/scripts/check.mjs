@@ -6,8 +6,49 @@ import { web } from './web.mjs'
 import { art } from './icons.mjs'
 import { expireExports, saveMobileCSV } from './share.mjs'
 import { androidGradle, androidVersion, iosProject } from './version.mjs'
+import { latestBuild, updatePolicy } from './updates.mjs'
 
 test.before(web)
+
+test('Android checks use public HTTPS metadata only and discard untrusted download URLs', async () => {
+  const origin = 'https://home.example'
+  const data = {
+    versionCode: 100006, version: '0.3.0-build.6', notes: '变更说明', size: 1024, sha256: 'a'.repeat(64),
+  }
+  const response = async (url, options) => {
+    assert.equal(url, origin + '/updates/android')
+    assert.equal(options.credentials, 'omit')
+    assert.equal(options.headers, undefined)
+    assert.equal(options.redirect, 'error')
+    return Response.json({ ...data, url: 'https://unrelated.example/app.apk' })
+  }
+  assert.deepEqual(await latestBuild(origin, response), data)
+  for (const invalid of ['http://home.example', origin + '/extra', 'https://user@home.example']) {
+    await assert.rejects(latestBuild(invalid, response), /服务器地址无效/)
+  }
+  for (const change of [
+    { size: -1 }, { size: 67108865 }, { sha256: '' }, { versionCode: 1.1 }, { version: 'bad' },
+  ]) {
+    await assert.rejects(latestBuild(origin, async () => Response.json({ ...data, ...change })), /更新信息/)
+  }
+})
+
+test('Android automated checks are daily and manual checks can revisit skipped builds', () => {
+  const state = new Map()
+  const storage = { getItem: (k) => state.get(k), setItem: (k, v) => state.set(k, v) }
+  const policy = (day) => updatePolicy('https://home.example', storage, day)
+  assert.ok(policy('Monday').due)
+  policy('Monday').checked()
+  assert.ok(!policy('Monday').due)
+  assert.ok(policy('Tuesday').due)
+  assert.ok(!policy('Tuesday').offer(5, 6, true))
+  assert.ok(!policy('Tuesday').offer(6, 6, true))
+  assert.ok(policy('Tuesday').offer(7, 6, false))
+  policy('Tuesday').skip(7)
+  assert.ok(!policy('Wednesday').offer(7, 6, false))
+  assert.ok(policy('Wednesday').offer(7, 6, true))
+  assert.ok(policy('Wednesday').offer(8, 6, false))
+})
 
 test('native upgrades keep the app ID, increase versionCode and are repeatable', () => {
   const original = 'applicationId "dev.moneylog.app"\nversionCode 1\nversionName "0.2.0"'

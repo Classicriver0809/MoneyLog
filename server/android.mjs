@@ -1,0 +1,153 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+const releases = 'https://api.github.com/repos/Classicriver0809/MoneyLog/releases'
+const maxSize = 64 * 1024 * 1024
+const headers = { 'User-Agent': 'MoneyLog-updates', Accept: 'application/vnd.github+json' }
+
+function metadata(release) {
+  const tag = /^v(\d+\.\d+\.\d+-build\.([1-9]\d{0,9}))$/.exec(release.tag_name)
+  const apk = release.assets?.find((a) => a.name === 'MoneyLog.apk')
+  if (!tag || release.draft !== false || release.prerelease !== false || apk?.state !== 'uploaded')
+    throw Error('Missing stable APK')
+  const versionCode = 100000 + Number(tag[2])
+  const { id, size, digest } = apk
+  if (
+    versionCode > 2100000000 ||
+    !Number.isSafeInteger(id) || id < 1 ||
+    !Number.isSafeInteger(size) || size < 1 || size > maxSize ||
+    !/^sha256:[a-f0-9]{64}$/.test(digest)
+  ) throw Error('Invalid asset metadata')
+  const body = (release.body || '').replaceAll('\r', '')
+  const declared = body.match(/Android versionCode 为 (\d+)/)
+  if (declared && Number(declared[1]) !== versionCode) throw Error('Version mismatch')
+  const notes = body.split(/^## 更新内容[ \t]*$/m)[1]?.split(/^#{1,6} /m)[0].trim().slice(0, 1200)
+  return {
+    versionCode,
+    version: tag[1],
+    notes: notes || 'MoneyLog 安卓正式版更新',
+    sha256: digest.slice(7),
+    size,
+  }
+}
+
+async function bytes(response, limit) {
+  if (response.status !== 200 || Number(response.headers.get('content-length')) > limit) {
+    await response.body?.cancel()
+    throw Error('Invalid release response')
+  }
+  let length = 0
+  const chunks = []
+  for await (const chunk of response.body) {
+    length += chunk.length
+    if (length > limit) throw Error('Oversized response')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks, length)
+}
+
+function verify(info, payload) {
+  if (info.size !== payload.length || createHash('sha256').update(payload).digest('hex') !== info.sha256)
+    throw Error('APK integrity mismatch')
+}
+
+async function download(request, id, info) {
+  const options = {
+    signal: AbortSignal.timeout(180000), redirect: 'manual',
+    headers: { ...headers, Accept: 'application/octet-stream' },
+  }
+  let res = await request(releases + '/assets/' + id, options)
+  if (res.status === 302) {
+    await res.body?.cancel()
+    const asset = new URL(res.headers.get('location'))
+    if (asset.origin !== 'https://release-assets.githubusercontent.com' || asset.username || asset.password)
+      throw Error('Unexpected release mirror')
+    res = await request(asset, options)
+  }
+  const payload = await bytes(res, info.size)
+  verify(info, payload)
+  return payload
+}
+
+async function publish(path, data) {
+  const tmp = path + '.' + randomUUID()
+  try {
+    await writeFile(tmp, data, { mode: 0o600, flag: 'wx' })
+    await rename(tmp, path)
+  } finally {
+    await rm(tmp, { force: true })
+  }
+}
+
+// Only the verified package and its manifest survive a restart. Never use a
+// URL, header or file name supplied by a phone when contacting GitHub.
+export function androidUpdates(dir, { request = fetch, now = Date.now } = {}) {
+  const folder = join(dir, 'android-updates')
+  const index = join(folder, 'release.json')
+  const file = (code) => join(folder, code + '.apk')
+  let ready, saved, latest, refresh, transfer, nextCheck = 0, retryAfter = 0
+  async function restore() {
+    try {
+      const release = JSON.parse(await readFile(index, 'utf8'))
+      const info = metadata(release)
+      const payload = await readFile(file(info.versionCode))
+      verify(info, payload)
+      saved = { info, payload }
+      latest = { info, release }
+    } catch {
+      // First use or incomplete disk cache: fetch a fresh verified copy.
+    }
+  }
+  async function check() {
+    try {
+      const res = await request(releases + '/latest', {
+        headers, signal: AbortSignal.timeout(8000), redirect: 'error',
+      })
+      const release = JSON.parse((await bytes(res, 512 * 1024)).toString())
+      const info = metadata(release)
+      if (!latest || info.versionCode > latest.info.versionCode) latest = { info, release }
+      nextCheck = now() + 300000
+      // Warm the cache while the phone shows the release notes.
+      if (saved?.info.versionCode !== latest.info.versionCode) void prepare().catch(() => {})
+    } catch {
+      nextCheck = now() + 60000
+    }
+  }
+  async function current() {
+    await (ready ??= restore())
+    if (now() >= nextCheck) await (refresh ??= check().finally(() => { refresh = null }))
+    if (!latest) throw Error('Cannot check release')
+    return latest.info
+  }
+  async function cache({ info, release }) {
+    const asset = release.assets.find((a) => a.name === 'MoneyLog.apk')
+    const payload = await download(request, asset.id, info)
+    await mkdir(folder, { recursive: true, mode: 0o700 })
+    await publish(file(info.versionCode), payload)
+    await publish(index, JSON.stringify(release))
+    const previous = saved
+    saved = { info, payload }
+    if (previous) await rm(file(previous.info.versionCode), { force: true }).catch(() => {})
+    return saved
+  }
+  async function prepare() {
+    if (now() < retryAfter) throw Error('Download cooling down')
+    transfer ??= cache(latest).catch((error) => {
+      retryAfter = now() + 60000
+      if (saved) latest = { info: saved.info }
+      nextCheck = retryAfter
+      throw error
+    }).finally(() => { transfer = null })
+    return transfer
+  }
+  async function apk(code) {
+    await (ready ??= restore())
+    if (saved?.info.versionCode === code) return saved
+    if (code !== (await current()).versionCode) return null
+    if (saved?.info.versionCode === code) return saved
+    const result = await prepare()
+    return result.info.versionCode === code ? result : null
+  }
+  return { current, apk }
+}
