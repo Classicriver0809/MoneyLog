@@ -305,9 +305,10 @@
   margin-right: 7px;
 }
 .trtabs {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 25px;
+  gap: 20px;
   padding: 0 19px;
   min-height: 45px;
   overflow: auto;
@@ -318,27 +319,61 @@
 .trtabs button {
   white-space: nowrap;
   height: 42px;
-  position: relative;
-  font-size: 14px;
+  width: 36px;
+  font-size: 17px;
+  transform: scale(0.84);
   color: #999;
 }
 .trtabs button.on {
   color: #272727;
-  font-size: 17px;
+  transform: scale(1);
 }
-.trtabs .on:after {
+.trtabs:after {
   content: '';
   position: absolute;
   width: 18px;
   height: 4px;
   border-radius: 100%;
-  left: 50%;
+  left: 28px;
   bottom: 3px;
-  transform: translateX(-50%);
+  transform: translate3d(calc(var(--page) * 56px), 0, 0);
   background: #ffd5b0;
 }
+.trviewport,
+.trtabs,
+.trsection .trfill {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.trviewport {
+  overflow: clip;
+  flex: none;
+}
+.trtrack {
+  display: flex;
+  transform: translate3d(calc(var(--page) * -100%), 0, 0);
+}
 .trbody {
+  flex: 0 0 100%;
+  min-width: 0;
   padding: 10px 20px 16px 26px;
+}
+.trbody[inert] {
+  height: 0;
+}
+.trbody input {
+  user-select: text;
+  -webkit-user-select: text;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .trsection:not(.trdrag) .trtrack,
+  .trsection:not(.trdrag) .trtabs:after {
+    transition: transform 245ms cubic-bezier(0.2, 0.74, 0.26, 1);
+  }
+  .trtabs button {
+    transition: color 140ms, transform 180ms;
+  }
 }
 .tramount {
   width: 100%;
@@ -395,6 +430,10 @@
   appearance: none;
   padding: 6px 0;
   font-size: 16px;
+}
+.trline .trpreview {
+  white-space: nowrap;
+  overflow: hidden;
 }
 .trfields {
   margin-top: 18px;

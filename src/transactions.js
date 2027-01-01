@@ -313,11 +313,18 @@ function trApply() {
   paint()
   main.scrollTop = 0
 }
-function editor() {
-  const f = form,
-    ts = types.slice(0, simpleMode && !f.id ? 2 : 3),
-    modes = (br) =>
-      ts.map((n, i) => btn('kind:' + i, br ? n.split('').join('<br>') : n, i === f.t ? 'on' : '')).join('')
+const trAccents = ['#4caaa9', '#d97b62', '#5082ad']
+const trCategories = new WeakMap()
+function trDraft(t) {
+  const { a, b } = form
+  return {
+    ...form,
+    t,
+    c: trCategories.get(form)?.[t] ?? cats[t][0],
+    b: a === b ? (a === 0 ? 1 : 0) : b,
+  }
+}
+function trBody(f) {
   const pick = (k, n, a) =>
     '<label><span>' +
     esc(k === 'p' ? a[f[k]] : f[k] ? a[f[k]] : n) +
@@ -343,19 +350,8 @@ function editor() {
     ) +
     '</select></label>'
   const parent = parentCat(f.c)
-  show(
-    '<section class="trsection" role="dialog" aria-label="记一笔" style="--accent:' +
-      ['#4caaa9', '#d97b62', '#5082ad'][f.t] +
-      '"><div class="trtop">' +
-      trIcon('close', 'back', '返回') +
-      '<div class="grow">' +
-      (f.id ? '编辑流水' : '记一笔') +
-      '</div>' +
-      btn('trTemplate', '常用模板', 'trcustom') +
-      btn('save', icon('tick', 19), 'trsave', '保存') +
-      '</div><div class="trtabs">' +
-      modes(false) +
-      '</div><div class="trbody"><div class="tramount"><div id="amt" class="grow">' +
+  return (
+    '<div class="tramount"><div id="amt" class="grow">' +
       (f.num || '0.00') +
       '</div>' +
       (onlineMode ? '' : btn('trPhoto', icon('pencil', 19) + (f.photo ? '移除图片' : '附图'))) +
@@ -386,8 +382,32 @@ function editor() {
       pick('m', '商家', merchants) +
       pick('j', '项目', projects) +
       '</div>' +
-      (f.photo ? '<img class="trpic" alt="票据" src="' + esc(f.photo) + '">' : '') +
-      '</div><div class="trfill"></div><div class="trpadbar">' +
+      (f.photo ? '<img class="trpic" alt="票据" src="' + esc(f.photo) + '">' : '')
+  )
+}
+function editor() {
+  const f = form,
+    ts = types.slice(0, simpleMode && !f.id ? 2 : 3),
+    modes = (br) =>
+      ts.map((n, i) => btn('kind:' + i, br ? n.split('').join('<br>') : n, i === f.t ? 'on' : '')).join('')
+  show(
+    '<section class="trsection" role="dialog" aria-label="记一笔" style="--accent:' +
+      trAccents[f.t] + ';--page:' + f.t +
+      '"><div class="trtop">' +
+      trIcon('close', 'back', '返回') +
+      '<div class="grow">' +
+      (f.id ? '编辑流水' : '记一笔') +
+      '</div>' +
+      btn('trTemplate', '常用模板', 'trcustom') +
+      btn('save', icon('tick', 19), 'trsave', '保存') +
+      '</div><div class="trtabs">' +
+      modes(false) +
+      '</div><div class="trviewport"><div class="trtrack">' +
+      ts.map((_, i) =>
+        '<div class="trbody" style="--accent:' + trAccents[i] + '"' +
+        (i === f.t ? '>' + trBody(f) : ' inert>') + '</div>',
+      ).join('') +
+      '</div></div><div class="trfill"></div><div class="trpadbar">' +
       btn('trToggle', icon('down', 20), '', '切换键盘') +
       '</div><div class="trpad" id="trpad"><div class="trmodes">' +
       modes(true) +
@@ -403,6 +423,12 @@ function editor() {
     true,
   )
   $('trpad').onclick = trKeyFeedback
+  const section = layer.querySelector('.trsection')
+  if (section) trBindSwipe(section, ts.length)
+  trBindFields()
+}
+function trBindFields() {
+  const f = form
   layer.querySelectorAll('[data-field]').forEach(
     (el) =>
       (el.onchange = () => {
@@ -420,6 +446,102 @@ function editor() {
     f.photo = URL.createObjectURL(file)
     editor()
   }
+}
+function trPreview(section) {
+  // Only the current panel owns IDs, input bindings and actions.
+  section.querySelectorAll('.trbody').forEach((panel, t) => {
+    if (t === form.t) return
+    panel.inert = true
+    panel.innerHTML = trBody(trDraft(t))
+    panel.querySelectorAll('input,select').forEach((el) => {
+      if (!el.closest('.trline')) return el.remove()
+      const value = document.createElement('span')
+      value.className = 'trpreview'
+      value.textContent = el.selectedOptions?.[0]?.text ?? (el.value || el.placeholder)
+      el.replaceWith(value)
+    })
+    panel.querySelectorAll('[id],[data-go]').forEach((el) => {
+      el.removeAttribute('id')
+      el.removeAttribute('data-go')
+    })
+  })
+}
+function trSwitchKind(t) {
+  if (!form || t === form.t || !cats[t] || (t === 2 && simpleMode && !form.id)) return
+  if (!trCategories.has(form)) trCategories.set(form, [])
+  trCategories.get(form)[form.t] = form.c
+  Object.assign(form, trDraft(t))
+  const section = layer.querySelector('.trsection')
+  if (!section) return editor()
+  trPreview(section)
+  const panel = section.querySelectorAll('.trbody')[t]
+  panel.inert = false
+  panel.innerHTML = trBody(form)
+  trBindFields()
+  section.style.setProperty('--accent', trAccents[t])
+  section.style.setProperty('--page', t)
+  section.querySelectorAll('[data-go^="kind:"]').forEach((button) => {
+    button.classList.toggle('on', button.dataset.go === 'kind:' + t)
+  })
+}
+function trBindSwipe(section, count) {
+  const track = section.querySelector('.trtrack')
+  let drag, skipTap = false
+  section.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0) return
+    skipTap = false
+    const { clientX: x, clientY: y, target } = event
+    // Leave both system back edges, text editing and native pickers alone.
+    if (x <= 22 || x >= innerWidth - 22 || target.closest('input,select')) return
+    if (!target.closest('.trtabs,.trviewport,.trfill')) return
+    drag = { id: event.pointerId, x, y, time: event.timeStamp }
+  })
+  section.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.id) return
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y
+    if (!drag.width) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return
+      if (Math.abs(dx) < 1.35 * Math.abs(dy)) {
+        drag = null
+        return
+      }
+      section.setPointerCapture(event.pointerId)
+      skipTap = true
+      const box = track.getBoundingClientRect()
+      drag.width = box.width
+      // Pick up a still-moving slide at its displayed position.
+      drag.start = (track.parentElement.getBoundingClientRect().left - box.left) / box.width
+      trPreview(section)
+      section.classList.add('trdrag')
+    }
+    const page = drag.start - dx / drag.width
+    const limit = Math.max(0, Math.min(count - 1, page))
+    section.style.setProperty('--page', limit + 0.1 * Math.tanh((page - limit) * 3))
+  })
+  function end(event) {
+    if (!drag || event.pointerId !== drag.id) return
+    // A child button loses its implicit capture when the editor takes over.
+    if (event.type === 'lostpointercapture' && event.target !== section) return
+    const ended = drag
+    drag = null
+    if (!ended.width) return
+    const dx = ended.x - event.clientX
+    const distance = Math.abs(dx)
+    const flick = distance >= 28 && distance > (event.timeStamp - ended.time) * 0.5
+    section.classList.remove('trdrag')
+    if (event.type === 'pointerup' && (distance > 0.23 * ended.width || flick)) {
+      const t = form.t + Math.sign(dx)
+      if (t >= 0 && t < count) action('kind:' + t)
+    }
+    section.style.setProperty('--page', form.t)
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) section.addEventListener(type, end)
+  section.addEventListener('click', (event) => {
+    if (skipTap && event.detail) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  }, true)
 }
 let trKeyRelease
 function trKeyFeedback(e) {

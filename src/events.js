@@ -60,12 +60,7 @@ function dispatch(cmd) {
       detail(x)
       return
     case 'kind':
-      if (form.t !== i) {
-        form.t = i
-        form.c = cats[i][0]
-        if (form.a === form.b) form.b = form.a === 0 ? 1 : 0
-        editor()
-      }
+      trSwitchKind(i)
       return
     case 'cat':
       form.c = cats[form.t][i]

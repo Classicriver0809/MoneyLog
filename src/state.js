@@ -183,7 +183,6 @@ function selectLedger(i) {
   currentBook = i
   ;({ people, roles, bookName, merchants, projects, trash, logs, simpleMode, active, book, mask } =
     allBooks[i])
-  if (onlineMode) projectPending()
   month = ym(today)
   filter = {}
   reportType = 0

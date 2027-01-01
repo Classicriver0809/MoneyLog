@@ -183,7 +183,7 @@ const profitSharing = (() => {
 
   function hasPending(ledger) {
     return mode === 'ledger' && onlineMode && outbox.some(({ body, previous }) =>
-      body.id === ledger.id && ym((previous || body.op.entry).d) === period)
+      body.id === ledger.id && (previous || body.op.entry) && ym((previous || body.op.entry).d) === period)
   }
 
   function sharedView(ledger, s) {
@@ -259,7 +259,7 @@ const profitSharing = (() => {
     return `<div class="ps">${header}
       ${record ? btn('ps-shared', icon('list', 17) + '<span class="grow">' + esc(record.author) +
         ' 已分享</span>查看结算单' + icon('right', 16), 'ps-view') : ''}
-      ${pending ? '<p class="ps-error">当月有操作待确认，以下仅统计已入账流水。</p>' : ''}
+      ${pending ? '<p class="ps-error">当月有流水待确认，暂时无法分享。</p>' : ''}
       <div class="ps-summary">${summary}</div>
       ${inputs(ledger, nets)}
       <div id="ps-output">${output}</div>
@@ -390,5 +390,12 @@ const profitSharing = (() => {
     paint()
   }
 
-  return { start, reset, prune, page, action }
+  function replaceId(from, to) {
+    if (selected === from) selected = to
+    if (drafts.has(from)) {
+      drafts.set(to, drafts.get(from))
+      drafts.delete(from)
+    }
+  }
+  return { start, reset, prune, page, action, replaceId }
 })()

@@ -59,7 +59,7 @@ function clearAccount() {
   unsent = null
   unavailable = false
   currentBook = null
-  allBooks = []
+  allBooks = confirmedBooks = []
   people = roles = merchants = projects = trash = logs = book = historyStack = []
   active = serial = 0
   bookName = ''
@@ -99,21 +99,23 @@ function installSnapshot(data, offline = false, preserve = false) {
   if (old) masks.set(old.id, mask)
   const id = data.selected ?? old?.id
   const scroll = main.scrollTop
-  const next = data.books.findIndex((b) => b.id === id)
+  confirmedBooks = data.books
+  const display = offline ? confirmedBooks : projectedBooks(confirmedBooks)
+  const next = display.findIndex((b) => b.id === id)
   const same =
     old &&
     old.id === id &&
     next >= 0 &&
-    old.roles[old.active] === data.books[next].roles[data.books[next].active]
+    old.roles[old.active] === display[next].roles[display[next].active]
   currentBook = null
-  allBooks = data.books
+  allBooks = display
   profitSharing.prune()
   rpBudgets.clear()
   allBooks.forEach((b, i) => {
     b.mask = masks.get(b.id) ?? false
     for (const [k, n] of Object.entries(b.budgets)) rpBudgets.set(i + '|' + k, n)
   })
-  if (!preserve || !same) closeSheet()
+  if (!preserve || !same || layer.querySelector('.ps-shared')) closeSheet()
   if (!allBooks.length) {
     people = roles = merchants = projects = trash = logs = book = historyStack = []
     view = '首页'
@@ -192,9 +194,9 @@ function showNetworkIssue() {
     unavailable = true
     // Drop long-term history, logs, budgets and trash when the live connection goes away.
     const selected = currentBook
-    allBooks = recentBooks(allBooks)
+    allBooks = confirmedBooks = recentBooks(confirmedBooks)
     currentBook = null
-    if (selected !== null) selectLedger(selected)
+    if (selected !== null && allBooks.length) selectLedger(Math.min(selected, allBooks.length - 1))
     rpReset()
     if (!form) closeSheet()
     view = '首页'
@@ -219,10 +221,10 @@ async function persistUpdate(data) {
 // Server snapshots are authoritative. The queue is displayed separately and
 // never included in an incremental version map or an aggregate.
 async function refreshData() {
-  const versions = unavailable ? {} : Object.fromEntries(allBooks.map((b) => [b.id, b.version]))
+  const versions = unavailable ? {} : Object.fromEntries(confirmedBooks.map((b) => [b.id, b.version]))
   const data = await remoteRequest('/api/updates', { syncId, versions })
   sameAccount(data)
-  const byId = new Map([...allBooks, ...data.books].map((b) => [b.id, b]))
+  const byId = new Map([...confirmedBooks, ...data.books].map((b) => [b.id, b]))
   data.books = data.ids.map((id) => byId.get(id))
   return data
 }
@@ -230,14 +232,13 @@ async function postPending(item) {
   const account = device
   try {
     const result = await transmit(item, account)
+    if (device !== account) return
     sameAccount(result)
     await persistUpdate(result)
-    await removePending(account, item.body.request)
     return result
   } catch (err) {
     if (device !== account || (!err.exhausted && ![400, 403, 409, 413, 422].includes(err.status))) throw err
     item.error = err.message
-    await storePending(item, true)
     return null
   }
 }
@@ -246,7 +247,6 @@ async function syncAccount(force = false, retry = false) {
   if (force) closeSheet()
   const start = revision
   checking = true
-  let draining = false
   try {
     const day = date(new Date())
     if (day !== today && !editingNow()) {
@@ -255,7 +255,7 @@ async function syncAccount(force = false, retry = false) {
       if (currentBook !== null) paint()
     }
     if (device && cacheDay !== day) {
-      await cacheSnapshot({ books: allBooks, user: signedIn, syncId, stamp: lastStamp })
+      await cacheSnapshot({ books: confirmedBooks, user: signedIn, syncId, stamp: lastStamp })
       if (start !== revision || writing) return
       if (unavailable && !editingNow()) paint()
     }
@@ -264,7 +264,7 @@ async function syncAccount(force = false, retry = false) {
     if (start !== revision || writing) return
     sameAccount(status)
     const changed = status.stamp !== lastStamp
-    const removed = allBooks.some(
+    const removed = confirmedBooks.some(
       (b) =>
         !status.stamp
           .split(':')[1]
@@ -285,13 +285,10 @@ async function syncAccount(force = false, retry = false) {
     if (!force && !unavailable && !changed && !different && !work.length) return
     let data = await refreshData()
     if (start !== revision || writing || (editingNow() && !removed)) return
-    writing = draining = true
     await persistUpdate(data)
-    for (const item of work) {
-      const updated = await postPending(item)
-      if (updated) data = updated
-    }
-    installSnapshot(data)
+    if (start !== revision || writing) return
+    installSnapshot(data, false, true)
+    if (work.length) void publishInstant(true, retry)
   } catch (err) {
     if (start !== revision) return
     if (err.status === 401) return sessionEnded()
@@ -299,7 +296,6 @@ async function syncAccount(force = false, retry = false) {
     if (unavailable && !editingNow()) paint()
     if (force) toast('暂时无法连接，请检查网络和服务器')
   } finally {
-    if (draining) writing = false
     checking = false
   }
 }
@@ -311,8 +307,15 @@ async function sendChange(op, notice = '已保存', target = currentBook) {
   const body = { id: b?.id, version: b?.version, actor: signedIn.id, syncId, op }
   const append = op.type === 'save' && !op.entry.id && !op.entry.refId
   try {
-    if ((append || op.type === 'remove') && device && !cacheWarning && (!unavailable || device.wrapper))
-      return await enqueueInstant(body)
+    const offline = unavailable || navigator.onLine === false
+    if (device && !cacheWarning && (!offline || (append && device.wrapper))) {
+      const profile = device
+      return await serializeLocal(() => {
+        if (profile !== device) return
+        if (body.id < 0 && b.id > 0) body.id = b.id
+        return enqueueInstant(body, notice)
+      })
+    }
     if (publishing) return toast('上一笔正在处理，请稍后重试')
     if (unavailable || navigator.onLine === false) return toast('此操作需要连接账本服务器')
     const fingerprint = JSON.stringify(body)
@@ -321,21 +324,7 @@ async function sendChange(op, notice = '已保存', target = currentBook) {
     unsent = null
     await persistUpdate(data)
     installSnapshot(data)
-    if (data.code) {
-      stShow(
-        '一次性邀请码',
-        '<p class="st-note">' +
-          esc(bookName) +
-          ' · ' +
-          esc(op.role) +
-          ' · 24 小时内有效，仅限一人使用。</p>' +
-          '<input class="invite-code" id="inviteCode" aria-label="邀请码" readonly value="' +
-          esc(data.code) +
-          '">' +
-          '<p class="st-note">请通过私密渠道发给对方。新用户从登录页加入，已有账号从「我的账本」加入。关闭后无法再次查看。</p>' +
-          btn('copyCode', '复制邀请码', 'st-primary wide'),
-      )
-    } else if (op.type === 'invite') toast('请重新生成邀请码，或撤销未使用的邀请')
+    if (op.type === 'invite') invitationReady({ body, name: b.bookName }, data)
     else toast(notice)
   } catch (err) {
     if (err.status === 401) return sessionEnded()
@@ -356,8 +345,7 @@ async function sendChange(op, notice = '已保存', target = currentBook) {
     writing = false
   }
 }
-// Keep the synchronous action router, but wait for the server before painting
-// a changed balance, budget, membership or lock.
+// Keep the synchronous UI action router independent from persistence.
 function submitChange(op, notice) {
   void sendChange(op, notice)
   return true

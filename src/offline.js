@@ -219,6 +219,30 @@ async function removePending(account, request) {
   await deviceTransaction('readwrite', (_, pending) => pending.delete(account.id + '|' + request))
   if (device === account) outbox = outbox.filter((x) => x.body.request !== request)
 }
+// Re-key dependent writes in the same transaction that retires the create request.
+async function resolveLedger(account, parent, id) {
+  const children = outbox.filter((x) => x.body.id === parent.temp)
+  const rows = await Promise.all(children.map(async (item) => {
+    const key = account.id + '|' + item.body.request
+    const child = { ...item, body: { ...item.body, id } }
+    return { id: key, profile: account.id, ...(await sealRow(account.key, key, child)) }
+  }))
+  await deviceTransaction('readwrite', (copies, pending, tx) => {
+    copies.get(account.id).onsuccess = ({ target: { result } }) => {
+      if (result?.epoch !== account.epoch) return tx.abort()
+      for (const row of rows) {
+        pending.get(row.id).onsuccess = (e) => {
+          if (e.target.result) pending.put(row)
+        }
+      }
+      pending.delete(account.id + '|' + parent.body.request)
+    }
+  })
+  if (device !== account) return
+  for (const child of children) child.body.id = id
+  outbox = outbox.filter((x) => x !== parent)
+}
+
 async function forgetCopy(account) {
   if (!account) return
   await deviceTransaction('readwrite', (copies, pending, tx) => {
@@ -241,18 +265,15 @@ function pendingList() {
         const x = body.op.entry || previous
         return (
           '<div class="off-row"><div class="between"><b>' +
-          (previous ? '删除 · ' : '') + esc(x.c) +
+          (x ? (previous ? '删除 · ' : '') + esc(x.c) : esc(operationName(body.op))) +
           '</b>' +
-          trMoney(x) +
+          (x ? trMoney(x) : '') +
           '</div>' +
           '<small>' +
           esc(name) +
-          ' · ' +
-          esc(x.d) +
-          ' · ' +
-          esc(accts[x.a]) +
+          (x ? ' · ' + esc(x.d) + ' · ' + esc(accts[x.a]) : '') +
           '</small>' +
-          (x.note ? '<p>' + esc(x.note) + '</p>' : '') +
+          (x?.note ? '<p>' + esc(x.note) + '</p>' : '') +
           '<div class="between"><span>' +
           esc(error || '等待服务器确认') +
           '</span>' +
@@ -272,7 +293,7 @@ function paintStorageWarning() {
       btn(
         'syncInfo',
         icon('swap', 17) +
-          (failed ? failed + (outbox.some((x) => x.previous) ? ' 项操作待核对' : ' 笔流水未入账，查看原因') : esc(cacheWarning)) +
+          (failed ? failed + (outbox.some((x) => !x.body.op.entry) ? ' 项操作待核对' : ' 笔流水未入账，查看原因') : esc(cacheWarning)) +
           icon('right', 14),
         'off-notice',
       ),
@@ -355,11 +376,11 @@ async function discardPending(request) {
   writing = true
   ++revision
   try {
-    await removePending(device, request)
+    await serializeLocal(() => removePending(device, request))
     closeSheet()
     if (currentBook === null && !unavailable)
       installSnapshot({ user: signedIn, syncId, stamp: lastStamp, books: [] })
-    else paint()
+    else repaintPending()
     toast('已移除本机记录')
   } catch {
     toast('操作失败，请重试')
