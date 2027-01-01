@@ -88,9 +88,13 @@ try {
   // Start a fresh editor for the independent reduced-motion configuration.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()
-  await page.evaluate(() => { simpleMode = true })
-  await tap('new')
-  await tap('kind:1')
+  await page.evaluate(() => {
+    simpleMode = true
+    action('new')
+  })
+  assert.equal(await page.locator('.trtabs button').count(), 2)
+  await page.locator('.trtabs [data-go="kind:1"]').click()
+  assert.equal(await page.locator('.trtabs .on').innerText(), '收入')
   await drag(270, 70)
   await touch('End')
   assert.equal(await page.locator('.trtabs .on').innerText(), '收入')
