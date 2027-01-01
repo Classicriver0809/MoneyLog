@@ -1,3 +1,6 @@
+import { App } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
+import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 
@@ -32,4 +35,12 @@ export async function saveMobileCSV(name, text, storage = Filesystem, sharing = 
 if (typeof window !== 'undefined') {
   expireExports().catch(() => {}) // No directory on first launch.
   window.saveMobileCSV = saveMobileCSV
+  if (Capacitor.isNativePlatform()) {
+    window.moneylogTap = () => Haptics.impact({ style: ImpactStyle.Light }).catch(() => {})
+    if (Capacitor.getPlatform() === 'android') {
+      App.addListener('backButton', () => {
+        if (window.moneylogBack && !window.moneylogBack()) App.minimizeApp().catch(() => {})
+      })
+    }
+  }
 }

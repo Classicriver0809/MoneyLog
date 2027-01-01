@@ -34,12 +34,16 @@ function screen(v, save = true, reset = true) {
   paint()
   main.scrollTop = 0
 }
+const parentSheets = []
 function closeSheet() {
+  parentSheets.length = 0
   layer.innerHTML = ''
   form = null
   ;['main', 'nav', 'header'].forEach((k) => ($(k).inert = false))
 }
 function show(html, full = false) {
+  // Keep a detail sheet when opening its editor, but never stack editor redraws.
+  if (layer.firstElementChild?.classList.contains('sheet')) parentSheets.push(layer.firstElementChild)
   layer.innerHTML = full
     ? html
     : '<section class="sheet" role="dialog" aria-modal="true"><div class="handle"></div>' +

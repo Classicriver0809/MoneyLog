@@ -1,5 +1,6 @@
 // Authentication never shares the local trial's state, forms or action router.
 function renderAuth(mode, message = '') {
+  rememberAuthPage(mode)
   const copy = {
     offline: [
       '离线解锁',

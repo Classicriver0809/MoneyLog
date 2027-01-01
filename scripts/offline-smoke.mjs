@@ -39,7 +39,7 @@ try {
   for (const [ago, note] of [
     [10, '超期的旧账'],
     [9, '第十天记录'],
-    [0, '今日已同步'],
+    [0, '今日开销'],
   ])
     change({ type: 'save', entry: { d: day(ago), t: 0, c: '运费', a: 0, p: 0, n: 600, note } })
   const { code } = change({ type: 'invite', role: '成员' })
@@ -80,13 +80,15 @@ try {
     await view.locator('[data-go="new"]').waitFor()
     const text = await view.innerText()
     assert.match(text, /第十天记录/)
-    assert.match(text, /今日已同步/)
+    assert.match(text, /今日开销/)
     assert.doesNotMatch(text, /超期的旧账/)
+    assert.doesNotMatch(text, /同步/)
   }
   const pending = (page, note) => page.locator('.offline-pending').getByText(note).first()
   const online = async (page) => {
     await phone.setOffline(false)
     await page.locator('.front').waitFor()
+    assert.doesNotMatch(await page.locator('body').innerText(), /同步|已连接共享账本/)
   }
   const office = await open(desktop)
   await login(office, owner)
@@ -111,7 +113,7 @@ try {
     member.password,
     offlineKey,
     '超期的旧账',
-    '今日已同步',
+    '今日开销',
     '离线垫付',
     '路上补货',
   ])
@@ -126,7 +128,7 @@ try {
   assert.equal(book().book.length, 4)
   mobile = await open(phone)
   await mobile.locator('.au-offline').waitFor()
-  assert.doesNotMatch(await mobile.locator('body').innerText(), /离线垫付|路上补货|今日已同步/)
+  assert.doesNotMatch(await mobile.locator('body').innerText(), /离线垫付|路上补货|今日开销/)
   await login(mobile, { ...member, password: randomUUID() }, 'offline')
   await mobile.locator('.au-offline #au-warning:not(:empty)').waitFor()
   assert.equal(await mobile.locator('.offline-view').count(), 0)
@@ -135,6 +137,7 @@ try {
   await pending(mobile, '离线垫付').waitFor()
   await pending(mobile, '路上补货').waitFor()
   await online(mobile)
+  assert.equal(await mobile.locator('.off-notice').count(), 0)
   await office.waitForFunction(() => !writing && book.some((x) => x.note === '路上补货'))
   await tap(office, 'tab:流水')
   await office.locator('#results').getByText('路上补货').waitFor()
@@ -195,7 +198,9 @@ try {
   await expense(mobile, '4', '未封账期间的补记')
   change({ type: 'seal', lock: { title: '结算', from: day(2), to: day(2) } })
   await online(mobile)
-  await mobile.locator('.off-notice').click()
+  const warning = mobile.locator('.off-notice')
+  await warning.click()
+  assert.match(await warning.innerText(), /1 笔流水未入账/)
   await mobile
     .locator('.offline-pending')
     .getByText(/请先由管理员解封/)
@@ -220,12 +225,33 @@ try {
   assert.equal(await mobile.locator('.off-notice').count(), 0)
   assert.equal(book().book.filter((e) => e.note === '换账号后继续').length, 0)
   await tap(mobile, 'tab:设置')
+  assert.doesNotMatch(await mobile.locator('body').innerText(), /同步/)
+  await tap(mobile, 'syncInfo')
+  assert.match(await mobile.locator('#layer').innerText(), /近 10 天/)
+  assert.equal(await mobile.locator('[data-go=sync]').count(), 0)
+  await tap(mobile, 'close')
   await tap(mobile, 'logout')
   await tap(mobile, 'logoutConfirm')
   await mobile.locator('.au-login').waitFor()
-  const uploaded = mobile.waitForResponse((res) => res.url() === base + '/api/change' && res.ok())
+  // A slow automatic retry at login must not close a newly opened editor.
+  const updates = mobile.waitForRequest(base + '/api/updates')
+  const release = Promise.withResolvers()
+  await mobile.route('**/api/updates', async (route) => {
+    await release.promise
+    await route.continue()
+  }, { times: 1 })
   await login(mobile, member)
+  await updates
+  await tap(mobile, 'new')
+  await mobile.getByLabel('备注').fill('编辑中')
+  release.resolve()
+  await mobile.waitForFunction(() => !checking)
+  assert.equal(await mobile.getByLabel('备注').inputValue(), '编辑中')
+  assert.doesNotMatch(await mobile.locator('body').innerText(), /同步/)
+  const uploaded = mobile.waitForResponse((res) => res.url() === base + '/api/change' && res.ok())
+  await tap(mobile, 'close')
   await uploaded
+  await mobile.waitForFunction(() => !checking)
   await mobile.locator('.off-notice').waitFor({ state: 'detached' })
   assert.deepEqual(
     book()

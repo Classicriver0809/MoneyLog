@@ -400,6 +400,7 @@ function editor() {
       '</div></div></section>',
     true,
   )
+  $('trpad').onclick = trKeyFeedback
   layer.querySelectorAll('[data-field]').forEach(
     (el) =>
       (el.onchange = () => {
@@ -417,6 +418,19 @@ function editor() {
     f.photo = URL.createObjectURL(file)
     editor()
   }
+}
+let trKeyRelease
+function trKeyFeedback(e) {
+  const key = e.target.closest('button[data-go^="key:"]')
+  if (!key) return
+  // Keep quick taps visible after :active ends. The existing click handler owns input.
+  clearTimeout(trKeyRelease)
+  e.currentTarget.querySelector('.trpressed')?.classList.remove('trpressed')
+  key.classList.add('trpressed')
+  trKeyRelease = setTimeout(() => key.classList.remove('trpressed'), 80)
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (window.moneylogTap) window.moneylogTap()
+  else navigator.vibrate?.(10)
 }
 function keypad(k) {
   if (!form || !$('amt') || layer.querySelector('.trsubpanel')) return

@@ -17,11 +17,7 @@ function paint() {
           '<h1>' +
           esc(bookName) +
           '</h1><span class="demo">' +
-          (onlineMode
-            ? '<span id="syncState">' + (unavailable ? '同步暂停' : esc(stRoleFor(active))) + '</span>'
-            : remembered
-              ? '本机试用'
-              : '演示') +
+          (onlineMode ? esc(stRoleFor(active)) : remembered ? '本机试用' : '演示') +
           '</span>',
         'flex',
         '切换账本',
@@ -73,7 +69,7 @@ function paint() {
     功能手册: guide,
     ...settingsViews,
   }[view]()
-  if (onlineMode) paintSyncNotice()
+  if (onlineMode) paintStorageWarning()
 }
 function homePeriods() {
   const start = shift(today, -(dow(today) + 6) % 7),
@@ -288,7 +284,7 @@ function homepage() {
     '<p class="demo-label">' +
     esc(
       onlineMode
-        ? people[active] + ' · ' + (unavailable ? '同步暂停，请检查网络' : '已连接共享账本')
+        ? people[active]
         : localError ||
             (remembered
               ? '本机试用 · 试记已保存在当前浏览器，不含图片'

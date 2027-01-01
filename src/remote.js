@@ -124,7 +124,7 @@ function installSnapshot(data, offline = false) {
             stNav('logout', 'back', '退出登录'),
         ),
     )
-    paintSyncNotice()
+    paintStorageWarning()
     return
   }
   const prev = { month, filter, reportType, historyStack, calDate, trendDay }
@@ -157,7 +157,7 @@ async function bootRemote() {
 }
 function sessionEnded() {
   clearAccount()
-  renderAuth('login', '请重新登录原账号，待同步记录会在登录后继续补传')
+  renderAuth('login', '登录已过期，请重新登录原账号')
 }
 function showNetworkIssue() {
   if (!signedIn) return
@@ -174,7 +174,6 @@ function showNetworkIssue() {
     filter = {}
     historyStack = []
     paint()
-    toast('已离线，显示最近 10 天的副本')
   }
 }
 function editingNow() {
@@ -244,18 +243,20 @@ async function syncAccount(force = false) {
           ?.split(',')
           .some((s) => s.startsWith(b.id + '-')),
     )
-    if (!force && editingNow() && !removed) return
+    // Even an explicit retry must leave a newly opened editor alone.
+    // Losing access to a ledger still takes precedence over an edit.
+    if (editingNow() && !removed) return
     const queue = await pendingRows().catch(() => {
       cacheWarning = '待同步记录读取失败，请检查本机存储'
       return outbox
     })
-    if (start !== revision || writing || (!force && editingNow() && !removed)) return
+    if (start !== revision || writing || (editingNow() && !removed)) return
     const different = JSON.stringify(outbox) !== JSON.stringify(queue)
     outbox = queue
     const work = queue.filter((item) => !item.error || force || changed || unavailable)
     if (!force && !unavailable && !changed && !different && !work.length) return
     let data = await refreshData()
-    if (start !== revision || writing || (!force && editingNow() && !removed)) return
+    if (start !== revision || writing || (editingNow() && !removed)) return
     writing = draining = true
     await persistUpdate(data)
     for (const item of work) {
@@ -263,14 +264,12 @@ async function syncAccount(force = false) {
       if (updated) data = updated
     }
     installSnapshot(data)
-    if (force || work.length)
-      toast(outbox.length ? outbox.length + ' 笔待处理，请查看同步详情' : '账本已同步')
   } catch (err) {
     if (start !== revision) return
     if (err.status === 401) return sessionEnded()
     showNetworkIssue()
     if (unavailable && !editingNow()) paint()
-    if (force) toast('暂时无法同步，请检查网络和服务器')
+    if (force) toast('暂时无法连接，请检查网络和服务器')
   } finally {
     if (draining) writing = false
     checking = false
@@ -288,11 +287,9 @@ async function queueEntry(body, notice) {
     closeSheet()
     showNetworkIssue()
     paint()
-    toast('已保存在本机，联网后自动同步')
+    toast('已保存在本机')
     return
   }
-  const saveButton = layer.querySelector('.trsave')
-  if (saveButton) saveButton.textContent = '同步中'
   try {
     const result = await postPending(item)
     if (result) {
@@ -390,7 +387,7 @@ async function signOut() {
       }
     }
     closeSheet()
-    toast('退出未完成，请检查本机待同步记录和网络后重试')
+    toast('退出未完成，请检查本机记录和网络后重试')
   } finally {
     writing = false
   }
@@ -402,13 +399,8 @@ function accountSettings() {
         stNav(
           'syncInfo',
           'swap',
-          '同步与离线副本',
-          cacheWarning ||
-            (outbox.length
-              ? outbox.length + ' 笔待同步'
-              : device?.wrapper
-                ? '自动同步 · 本机保留近 10 天'
-                : '重新登录可启用离线解锁'),
+          '本机副本',
+          cacheWarning || (device?.wrapper ? '近 10 天' : '重新登录可启用离线解锁'),
         ) +
         stNav('joinBook', 'members', '使用邀请码加入账本') +
         stNav('logout', 'back', '退出登录'),
@@ -422,15 +414,12 @@ function remoteAction(cmd) {
   if (k === 'discardAsk')
     return ask(
       '放弃补传？',
-      '仅删除这台设备的待同步副本。若服务器已经收到该笔流水，账本中的记录仍会保留。',
+      '仅删除这台设备上的待确认记录。若服务器已经收到该笔流水，账本中的记录仍会保留。',
       'discard:' + v,
     )
   if (k === 'discard') return discardPending(v)
   if (k === 'syncInfo') return syncInfo()
-  if (k === 'sync') {
-    if (checking) return toast('正在同步，请稍候')
-    return syncAccount(true)
-  }
+  if (k === 'sync') return syncAccount(true)
   if (k === 'close') return closeSheet()
   if (unavailable) {
     if (k === 'lockOffline') {

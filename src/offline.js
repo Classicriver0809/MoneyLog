@@ -233,7 +233,7 @@ async function forgetCopy(account) {
 function pendingList() {
   if (!outbox.length) return ''
   return (
-    '<section class="offline-pending"><h3>待同步 · ' +
+    '<section class="offline-pending"><h3>本机待确认 · ' +
     outbox.length +
     ' 笔</h3>' +
     outbox
@@ -264,14 +264,15 @@ function pendingList() {
     '</section>'
   )
 }
-function paintSyncNotice() {
-  if (outbox.length || cacheWarning) {
+function paintStorageWarning() {
+  const failed = outbox.filter((item) => item.error).length
+  if (failed || cacheWarning) {
     main.insertAdjacentHTML(
       'afterbegin',
       btn(
         'syncInfo',
         icon('swap', 17) +
-          (outbox.length ? outbox.length + ' 笔待同步，查看详情' : esc(cacheWarning)) +
+          (failed ? failed + ' 笔流水未入账，查看原因' : esc(cacheWarning)) +
           icon('right', 14),
         'off-notice',
       ),
@@ -280,14 +281,13 @@ function paintSyncNotice() {
 }
 function syncInfo() {
   stShow(
-    '同步与离线副本',
+    '本机副本',
     '<p class="hint">' +
       esc(cacheWarning || (device?.wrapper ? '本机加密保留近 10 天流水。' : '重新登录后可启用离线解锁。')) +
-      ' 联网后自动补传，服务器确认后计入报表。上次同步于 ' +
-      new Date(lastSynced).toLocaleString('zh-CN') +
-      '。</p>' +
+      (outbox.length ? ' 待确认的流水暂不计入余额和报表，请先处理再退出登录。' : '') +
+      '</p>' +
       pendingList() +
-      btn('sync', '立即同步', 'st-primary wide'),
+      (outbox.length ? btn('sync', '重新提交', 'st-primary wide') : ''),
   )
 }
 function showOfflineView() {
@@ -306,7 +306,7 @@ function showOfflineView() {
     '</strong>' +
     (allBooks.length > 1 ? btn('offlineBooks', '切换账本' + icon('down', 14), 'flex') : '') +
     '</div>' +
-    '<p>上次同步于 ' +
+    '<p>数据截至 ' +
     new Date(lastSynced).toLocaleString('zh-CN') +
     '</p>' +
     '<p>' +
@@ -314,13 +314,13 @@ function showOfflineView() {
       cacheWarning ||
         (!device?.wrapper
           ? '联网重新登录后可开启离线记账。'
-          : '联网后自动补传。完整报表、编辑与退款需连接服务器。'),
+          : '联网后可查看完整报表、编辑与退款。'),
     ) +
     '</p>' +
     (canAdd ? btn('new', icon('plus', 18) + '记一笔', 'act wide') : '') +
     '</div>' +
     pendingList() +
-    '<h3>已同步 · 近 10 天</h3><p class="hint">' +
+    '<h3>近 10 天流水</h3><p class="hint">' +
     start +
     ' 至 ' +
     end +
@@ -360,7 +360,7 @@ async function discardPending(request) {
     if (currentBook === null && !unavailable)
       installSnapshot({ user: signedIn, syncId, stamp: lastStamp, books: [] })
     else paint()
-    toast('已移除本机待同步记录')
+    toast('已移除本机记录')
   } catch {
     toast('操作失败，请重试')
   } finally {

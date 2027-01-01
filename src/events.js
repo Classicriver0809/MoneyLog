@@ -94,8 +94,8 @@ function dispatch(cmd) {
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-go]')
+  if (b?.dataset.go === 'close' || e.target === layer) return navigateBack()
   if (b) action(b.dataset.go)
-  else if (e.target === layer) closeSheet()
 })
 document.addEventListener('input', (e) => {
   const t = e.target,
@@ -114,8 +114,8 @@ document.addEventListener('change', (e) => {
   }
 })
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !document.querySelector('dialog[open]')) return navigateBack()
   if (onlineMode && (writing || !signedIn)) return
-  if (e.key === 'Escape') return layer.innerHTML ? closeSheet() : view !== '首页' && action('back')
   if (
     !form ||
     e.target.closest('input,select') ||
